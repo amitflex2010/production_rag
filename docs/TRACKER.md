@@ -8,7 +8,7 @@ Status: Not started | In progress | Blocked | Done
 | 0.2 | Quality checks | Done | 2026-12-26 | cdf09f5 | Merged by PR #1 (c7e3c4f). make check passes; planted backend and frontend type errors each fail it. |
 | 0.3 | Security checks and pre-commit hooks | Done | 2026-12-26 | fd222a3, 3e7d1b5 | Merged by PR #2 (b7d69d1). Planted secret blocked; make security passes with no exceptions. Image policy: print all high/critical, fail on those with a fix. |
 | 0.4 | Coding standards and tracker in the repository | Not started | | | |
-| 0.5 | Continuous integration with GitHub Actions | In progress | 2026-12-26 | 8b2d46c | Added 2026-12-26. Awaiting review in PR #3. Passing run on Linux; a deliberate type error failed it and was reverted. |
+| 0.5 | Continuous integration with GitHub Actions | Done | 2026-12-26 | 8b2d46c | Added 2026-12-26. Merged by PR #3 (43f2827). Passing run on Linux; a deliberate type error failed it and was reverted. |
 | 1.1 | Database schema and migrations | Not started | | | |
 | 1.2 | Row-level security and database roles | Not started | | | |
 | 1.3 | Sign-in with Keycloak | Not started | | | |
