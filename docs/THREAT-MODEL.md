@@ -1,0 +1,20 @@
+# Threat model
+Status: Proposed | Date: 2026-12-26
+
+Protect: tenant documents, questions and answers, sign-in tokens, API keys.
+Trust boundaries: browser to API; uploaded files to workers; app to database; app to OpenAI.
+
+| ID | Threat | Control | Test | Story |
+|---|---|---|---|---|
+| T1 | One tenant reads or writes another's data | Forced RLS, composite keys | Cross-tenant read, write and link tests | 1.2 |
+| T2 | User sees another department's documents | Department filter before ranking, also on source viewing | HR user requests IT content | 1.4, 3.1 |
+| T3 | Forged or stale token | Signature, issuer, audience, expiry checks | Bad-token tests | 1.3 |
+| T4 | Malicious upload (huge, disguised, path tricks) | Type and size limits, generated file names, parser time limit | Bad-file set | 2.1, 2.3 |
+| T5 | Instructions hidden in a document | Text passed as data, no tools, citation check | Injection documents | 3.5 |
+| T6 | Script injection through answers or documents | Render as sanitised text, no raw HTML or remote images | Script payload tests | 3.4 |
+| T7 | Sensitive data sent to OpenAI | Sample data only in development; client consent before real data | Release checklist | 5.6 |
+| T8 | Secrets or personal data leaked in code or logs | Secret scan, log masking | Planted secret, log test | 0.3, 5.1 |
+| T9 | Cost or service abuse | Rate limits, length limits, quotas | Over-limit tests | 3.5, 5.2 |
+| T10 | Cache, queue or file access crosses tenants | Tenant in every key, path and job | Key and path tests | 2.2 |
+
+Remaining risk: prompt injection cannot be fully prevented; limiting what the model can do reduces the impact. Review this file at the end of each sprint.

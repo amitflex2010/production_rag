@@ -1,0 +1,92 @@
+# Data model
+Status: Proposed | Date: 2026-12-26
+
+Rules: every tenant-owned table has `tenant_id`; child rows link with `(tenant_id, id)`; departments for a user come from the token; `documents.current_version_id` switches versions in one update.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE tenants (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+
+CREATE TABLE users (
+  tenant_id uuid NOT NULL REFERENCES tenants, id uuid NOT NULL, subject text NOT NULL, email text NOT NULL,
+  PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, subject));
+
+CREATE TABLE departments (
+  tenant_id uuid NOT NULL REFERENCES tenants, id uuid NOT NULL, code text NOT NULL,
+  PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, code));
+
+CREATE TABLE documents (
+  tenant_id uuid NOT NULL REFERENCES tenants, id uuid NOT NULL, title text NOT NULL,
+  current_version_id uuid, deleted_at timestamptz,
+  PRIMARY KEY (tenant_id, id));
+
+CREATE TABLE document_departments (
+  tenant_id uuid NOT NULL, document_id uuid NOT NULL, department_id uuid NOT NULL,
+  PRIMARY KEY (tenant_id, document_id, department_id),
+  FOREIGN KEY (tenant_id, document_id) REFERENCES documents ON DELETE CASCADE,
+  FOREIGN KEY (tenant_id, department_id) REFERENCES departments ON DELETE CASCADE);
+
+CREATE TABLE document_versions (
+  tenant_id uuid NOT NULL, id uuid NOT NULL, document_id uuid NOT NULL, storage_key text NOT NULL,
+  status text NOT NULL CHECK (status IN ('queued','processing','ready','failed')), error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, document_id, id),
+  FOREIGN KEY (tenant_id, document_id) REFERENCES documents ON DELETE CASCADE);
+
+ALTER TABLE documents ADD FOREIGN KEY (tenant_id, id, current_version_id)
+  REFERENCES document_versions (tenant_id, document_id, id);
+
+CREATE TABLE chunks (
+  tenant_id uuid NOT NULL, id uuid NOT NULL, version_id uuid NOT NULL, position int NOT NULL,
+  heading text, page int, content text NOT NULL, content_hash text NOT NULL,
+  embedding vector(1536) NOT NULL, embedding_model text NOT NULL,
+  search tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
+  PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, version_id, position),
+  FOREIGN KEY (tenant_id, version_id) REFERENCES document_versions ON DELETE CASCADE);
+CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX ON chunks USING gin (search);
+
+CREATE TABLE conversations (
+  tenant_id uuid NOT NULL, id uuid NOT NULL, user_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, id), FOREIGN KEY (tenant_id, user_id) REFERENCES users);
+
+CREATE TABLE messages (
+  tenant_id uuid NOT NULL, id uuid NOT NULL, conversation_id uuid NOT NULL,
+  role text NOT NULL CHECK (role IN ('user','assistant')), content text NOT NULL,
+  sources jsonb, answered boolean, tokens_in int, tokens_out int, latency_ms int,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, id), FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations ON DELETE CASCADE);
+
+CREATE TABLE feedback (
+  tenant_id uuid NOT NULL, message_id uuid NOT NULL, rating smallint NOT NULL CHECK (rating IN (-1,1)), comment text,
+  PRIMARY KEY (tenant_id, message_id), FOREIGN KEY (tenant_id, message_id) REFERENCES messages ON DELETE CASCADE);
+
+CREATE TABLE tickets (
+  tenant_id uuid NOT NULL, id uuid NOT NULL, message_id uuid NOT NULL,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','resolved')),
+  PRIMARY KEY (tenant_id, id), FOREIGN KEY (tenant_id, message_id) REFERENCES messages ON DELETE CASCADE);
+
+CREATE TABLE audit_log (
+  tenant_id uuid NOT NULL REFERENCES tenants, id bigint GENERATED ALWAYS AS IDENTITY, actor text NOT NULL,
+  action text NOT NULL, target text, at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, id));
+
+-- Application role: owns nothing, cannot bypass RLS. Password is set outside the repository.
+CREATE ROLE app_rw LOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT USAGE ON SCHEMA public TO app_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rw;
+REVOKE UPDATE, DELETE ON audit_log FROM app_rw;
+REVOKE INSERT, UPDATE, DELETE ON tenants FROM app_rw;
+
+DO $$
+DECLARE t text; col text;
+BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    col := CASE WHEN t = 'tenants' THEN 'id' ELSE 'tenant_id' END;
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (%I = current_setting(''app.tenant_id'')::uuid) WITH CHECK (%I = current_setting(''app.tenant_id'')::uuid)', t, col, col);
+  END LOOP;
+END $$;
+```
