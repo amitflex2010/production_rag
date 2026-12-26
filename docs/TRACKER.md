@@ -4,7 +4,7 @@ Status: Not started | In progress | Blocked | Done
 
 | ID | Story | Status | Date | Commit | Notes |
 |---|---|---|---|---|---|
-| 0.1 | Project skeleton: backend, React app, Docker Compose | Not started | | | |
+| 0.1 | Project skeleton: backend, React app, Docker Compose | In progress | 2026-12-26 | | On branch story/0.1, awaiting review. Clean start healthy (5 services), /health 200, 1 test passes. Commit hash goes in the next commit. |
 | 0.2 | Quality checks | Not started | | | |
 | 0.3 | Security checks and pre-commit hooks | Not started | | | |
 | 0.4 | Coding standards and tracker in the repository | Not started | | | |
