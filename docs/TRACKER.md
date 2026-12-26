@@ -5,7 +5,7 @@ Status: Not started | In progress | Blocked | Done
 | ID | Story | Status | Date | Commit | Notes |
 |---|---|---|---|---|---|
 | 0.1 | Project skeleton: backend, React app, Docker Compose | Done | 2026-12-26 | 67c62a0 | Branch story/0.1 reviewed; its commits are on main. Clean start healthy (5 services), /health 200, 1 test passes. |
-| 0.2 | Quality checks | Not started | | | |
+| 0.2 | Quality checks | In progress | 2026-12-26 | | On branch story/0.2, awaiting review. make check passes; planted backend and frontend type errors each fail it. |
 | 0.3 | Security checks and pre-commit hooks | Not started | | | |
 | 0.4 | Coding standards and tracker in the repository | Not started | | | |
 | 1.1 | Database schema and migrations | Not started | | | |
