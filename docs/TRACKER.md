@@ -10,7 +10,7 @@ Status: Not started | In progress | Blocked | Done
 | 0.4 | Coding standards and tracker in the repository | Done | 2026-12-26 | 499f7b4 | Merged by PR #4 (e36bc60). |
 | 0.5 | Continuous integration with GitHub Actions | Done | 2026-12-26 | 8b2d46c | Added 2026-12-26. Merged by PR #3 (43f2827). Passing run on Linux; a deliberate type error failed it and was reverted. |
 | 1.1 | Database schema and migrations | Done | 2026-12-26 | 7eed4f7 | Merged by PR #5 (d0e8e4e). Migrations run up, down and up; tenant_id required on every table except tenants; 8 backend tests pass. Compose variables renamed to HELPDESK_POSTGRES_*. |
-| 1.2 | Row-level security and database roles | In progress | 2026-12-26 | | On branch story/1.2, awaiting review. app_rw cannot read, change or insert another tenant's rows; queries without context fail; upgrade from a 1.1 database works; 74 backend tests pass. |
+| 1.2 | Row-level security and database roles | In progress | 2026-12-26 | 54bed0d | On branch story/1.2, awaiting review. app_rw cannot read, change or insert another tenant's rows; queries without context fail; upgrade from a 1.1 database works; 74 backend tests pass. |
 | 1.3 | Sign-in with Keycloak | Not started | | | |
 | 1.4 | Roles and department permissions | Not started | | | |
 | 1.5 | Sample policies and 50 test questions | Not started | | | |
