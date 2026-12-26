@@ -83,9 +83,9 @@ CREATE TABLE audit_log (
   action text NOT NULL, target text, at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, id));
 
--- Application role: owns nothing, cannot bypass RLS. Password is set outside the repository.
-CREATE ROLE app_rw LOGIN NOSUPERUSER NOBYPASSRLS;
-GRANT USAGE ON SCHEMA public TO app_rw;
+-- Roles are created before migrations by app.repositories.bootstrap; passwords come from the environment.
+-- helpdesk_admin: BYPASSRLS, not a superuser; runs migrations and owns the tables.
+-- app_rw: owns nothing, cannot bypass RLS.
 GRANT SELECT, INSERT, UPDATE, DELETE ON tenants, users, departments, documents, document_departments,
   document_versions, chunks, conversations, messages, feedback, tickets, audit_log TO app_rw;
 REVOKE UPDATE, DELETE ON audit_log FROM app_rw;

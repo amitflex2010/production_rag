@@ -18,7 +18,8 @@ Needs Docker with Compose.
 | PostgreSQL | 127.0.0.1:5432 |
 | Redis | not published |
 
-Database migrations run automatically (the `migrate` service). Backend tests use their own throwaway database
+On start, `bootstrap` creates the database roles and `migrate` applies migrations. The API role (`app_rw`)
+is limited by row-level security; set the tenant with `tenant_transaction`. Backend tests use their own throwaway database
 (`compose.test.yaml`), so they never touch your data.
 
 Stop with `docker compose down` (add `-v` to delete the database).
