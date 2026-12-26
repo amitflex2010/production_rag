@@ -23,7 +23,8 @@ services:
     environment:
       DB_HOST: postgres
       DB_NAME: helpdesk_test
-      DB_USER: postgres
+      # Migrations run as the admin role, as they do in the real stack.
+      DB_USER: helpdesk_admin
     depends_on:
       postgres:
         condition: service_healthy

@@ -12,8 +12,7 @@ from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import IntegrityError
 
 from app.repositories.database import database_url
-
-ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+from tests.conftest import ALEMBIC_INI
 
 TABLES = {
     "tenants",
@@ -36,14 +35,6 @@ def table_names(connection: Connection) -> set[str]:
         text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
     ).scalars()
     return set(rows) - {"alembic_version"}
-
-
-@pytest.fixture
-def config() -> Iterator[Config]:
-    alembic_config = Config(str(ALEMBIC_INI))
-    command.downgrade(alembic_config, "base")
-    yield alembic_config
-    command.downgrade(alembic_config, "base")
 
 
 @pytest.fixture

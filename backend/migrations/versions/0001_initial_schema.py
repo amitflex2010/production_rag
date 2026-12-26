@@ -133,4 +133,3 @@ def downgrade() -> None:
     for table in TABLES:
         cascade = " CASCADE" if table == "document_versions" else ""
         op.execute(f"DROP TABLE {table}{cascade}")
-    op.execute("DROP EXTENSION vector")

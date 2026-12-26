@@ -51,6 +51,23 @@ services:
       retries: 40
       start_period: 30s
 
+  # Creates the database roles with the superuser. Safe to repeat.
+  bootstrap:
+    build:
+      context: ./backend
+      target: runtime
+    command: ["python", "-m", "app.repositories.bootstrap"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
+      DB_USER: ${HELPDESK_POSTGRES_USER:?set HELPDESK_POSTGRES_USER in .env}
+      DB_PASSWORD: ${HELPDESK_POSTGRES_PASSWORD:?set HELPDESK_POSTGRES_PASSWORD in .env}
+      DB_ADMIN_PASSWORD: ${HELPDESK_ADMIN_DB_PASSWORD:?set HELPDESK_ADMIN_DB_PASSWORD in .env}
+      DB_APP_PASSWORD: ${HELPDESK_APP_DB_PASSWORD:?set HELPDESK_APP_DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # Applies database migrations once, before the API starts.
   migrate:
     build:
@@ -60,11 +77,11 @@ services:
     environment:
       DB_HOST: postgres
       DB_NAME: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
-      DB_USER: ${HELPDESK_POSTGRES_USER:?set HELPDESK_POSTGRES_USER in .env}
-      DB_PASSWORD: ${HELPDESK_POSTGRES_PASSWORD:?set HELPDESK_POSTGRES_PASSWORD in .env}
+      DB_USER: helpdesk_admin
+      DB_PASSWORD: ${HELPDESK_ADMIN_DB_PASSWORD:?set HELPDESK_ADMIN_DB_PASSWORD in .env}
     depends_on:
-      postgres:
-        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
 
   api:
     build:
