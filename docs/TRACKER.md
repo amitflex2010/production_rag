@@ -6,7 +6,7 @@ Status: Not started | In progress | Blocked | Done
 |---|---|---|---|---|---|
 | 0.1 | Project skeleton: backend, React app, Docker Compose | Done | 2026-12-26 | 67c62a0 | Branch story/0.1 reviewed; its commits are on main. Clean start healthy (5 services), /health 200, 1 test passes. |
 | 0.2 | Quality checks | Done | 2026-12-26 | cdf09f5 | Merged by PR #1 (c7e3c4f). make check passes; planted backend and frontend type errors each fail it. |
-| 0.3 | Security checks and pre-commit hooks | In progress | 2026-12-26 | fd222a3, 3e7d1b5 | On branch story/0.3, awaiting review in PR #2. Planted secret blocked; make security passes with no exceptions. Image policy: print all high/critical, fail on those with a fix. |
+| 0.3 | Security checks and pre-commit hooks | Done | 2026-12-26 | fd222a3, 3e7d1b5 | Merged by PR #2 (b7d69d1). Planted secret blocked; make security passes with no exceptions. Image policy: print all high/critical, fail on those with a fix. |
 | 0.4 | Coding standards and tracker in the repository | Not started | | | |
 | 0.5 | Continuous integration with GitHub Actions | Not started | | | Added 2026-12-26. |
 | 1.1 | Database schema and migrations | Not started | | | |
