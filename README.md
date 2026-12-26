@@ -27,7 +27,7 @@ Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.use
 `GET /me` with a bearer token shows the identity the API reads from it.
 
 Stop with `docker compose down` (add `-v` to delete the database).
-Keycloak has no volume, so `down` also discards its data. Story 1.3 should load the realm from a committed import file.
+Keycloak has no volume, so `down` also discards its data. The sample realm is loaded again on a fresh start; changes made in the Keycloak admin console are lost.
 
 ## After cloning
 

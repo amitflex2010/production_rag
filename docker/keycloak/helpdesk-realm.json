@@ -87,6 +87,7 @@
   },
   "users": [
     {
+      "id": "aaaaaaaa-0000-4000-8000-000000000001",
       "username": "hr.user@tenant-a.example",
       "email": "hr.user@tenant-a.example",
       "emailVerified": true,
@@ -114,6 +115,7 @@
       ]
     },
     {
+      "id": "aaaaaaaa-0000-4000-8000-000000000002",
       "username": "it.admin@tenant-a.example",
       "email": "it.admin@tenant-a.example",
       "emailVerified": true,
@@ -142,6 +144,7 @@
       ]
     },
     {
+      "id": "bbbbbbbb-0000-4000-8000-000000000001",
       "username": "hr.user@tenant-b.example",
       "email": "hr.user@tenant-b.example",
       "emailVerified": true,

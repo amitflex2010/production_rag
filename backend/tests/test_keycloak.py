@@ -66,6 +66,13 @@ def test_a_signed_in_user_gets_their_own_tenant_and_departments(
     )
 
 
+def test_a_sample_user_keeps_the_same_subject_across_restarts(client: TestClient) -> None:
+    # Fixed in the realm file, so rows stored by subject still match after a fresh import.
+    response = me(client, tokens("hr.user@tenant-a.example")["access_token"])
+
+    assert response.json()["subject"] == "aaaaaaaa-0000-4000-8000-000000000001"
+
+
 def test_access_tokens_last_five_minutes(client: TestClient) -> None:
     assert tokens("hr.user@tenant-a.example")["expires_in"] == 300
 
