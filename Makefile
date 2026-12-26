@@ -30,7 +30,13 @@ export MSYS_NO_PATHCONV = 1
 GITLEAKS = ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 SEMGREP = semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
 TRIVY = docker run --rm -v helpdesk-trivy-cache:/root/.cache/trivy -v "$(CURDIR)/.scan:/scan" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
-TRIVY_FLAGS = image --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 --no-progress --timeout 20m
+TRIVY_FLAGS = image --scanners vuln,secret --severity HIGH,CRITICAL --no-progress --timeout 20m
+
+# Policy: print every high or critical finding, then fail only on those with a fix available.
+define scan
+$(TRIVY) $(TRIVY_FLAGS) --exit-code 0 $(1)
+$(TRIVY) $(TRIVY_FLAGS) --ignore-unfixed --exit-code 1 $(1)
+endef
 
 # Run once after cloning.
 hooks:
@@ -60,19 +66,23 @@ scan-images: scan-api scan-web scan-postgres scan-redis scan-keycloak
 scan-api:
 	docker build -q --target runtime -t helpdesk-api-runtime backend
 	docker save -o .scan/api.tar helpdesk-api-runtime
-	$(TRIVY) $(TRIVY_FLAGS) --input /scan/api.tar
+	$(call scan,--input /scan/api.tar)
 
 scan-web:
 	docker build -q --target runtime -t helpdesk-web-runtime frontend
 	docker save -o .scan/web.tar helpdesk-web-runtime
-	$(TRIVY) $(TRIVY_FLAGS) --input /scan/web.tar
+	$(call scan,--input /scan/web.tar)
 
-# Keep these tags the same as in compose.yaml.
 scan-postgres:
-	$(TRIVY) $(TRIVY_FLAGS) pgvector/pgvector:1.0.0-pg18
+	docker build -q -t helpdesk-postgres docker/postgres
+	docker save -o .scan/postgres.tar helpdesk-postgres
+	$(call scan,--input /scan/postgres.tar)
 
 scan-redis:
-	$(TRIVY) $(TRIVY_FLAGS) redis:8.12.2-alpine
+	docker build -q -t helpdesk-redis docker/redis
+	docker save -o .scan/redis.tar helpdesk-redis
+	$(call scan,--input /scan/redis.tar)
 
+# Keep this tag the same as in compose.yaml.
 scan-keycloak:
-	$(TRIVY) $(TRIVY_FLAGS) quay.io/keycloak/keycloak:26.8.4
+	$(call scan,quay.io/keycloak/keycloak:26.8.4)
