@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images
+.PHONY: check lint typecheck test images hooks security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -22,3 +22,57 @@ typecheck: images
 test: images
 	$(API) pytest -p no:cacheprovider
 	$(WEB) npm test
+
+# Stop Git Bash rewriting container paths such as /repo.
+export MSYS_NO_PATHCONV = 1
+
+# Security checks. Scanner versions: Gitleaks 8.30.1, Semgrep 1.190.0, Trivy 0.77.0.
+GITLEAKS = ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+SEMGREP = semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+TRIVY = docker run --rm -v helpdesk-trivy-cache:/root/.cache/trivy -v "$(CURDIR)/.scan:/scan" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+TRIVY_FLAGS = image --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 --no-progress --timeout 20m
+
+# Run once after cloning.
+hooks:
+	git config core.hooksPath .githooks
+
+# -k: run every scan even when an earlier one fails.
+security:
+	$(MAKE) -k test-hooks scan-secrets scan-deps scan-code scan-images
+
+# A git alias runs the script in git's own shell, which also works from PowerShell.
+test-hooks:
+	git -c alias.hooktest="!sh scripts/test-hooks.sh" hooktest
+
+scan-secrets:
+	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS) git --redact --no-banner /repo
+
+scan-deps: images
+	$(API) pip-audit
+	$(WEB) npm audit --audit-level=high
+
+scan-code:
+	docker run --rm -v "$(CURDIR):/src:ro" $(SEMGREP) semgrep scan --config p/python --config p/typescript --config p/react --config p/dockerfile --config p/docker-compose --severity ERROR --error --metrics=off /src
+
+# One target per image, so that "make -k" scans them all.
+scan-images: scan-api scan-web scan-postgres scan-redis scan-keycloak
+
+scan-api:
+	docker build -q --target runtime -t helpdesk-api-runtime backend
+	docker save -o .scan/api.tar helpdesk-api-runtime
+	$(TRIVY) $(TRIVY_FLAGS) --input /scan/api.tar
+
+scan-web:
+	docker build -q --target runtime -t helpdesk-web-runtime frontend
+	docker save -o .scan/web.tar helpdesk-web-runtime
+	$(TRIVY) $(TRIVY_FLAGS) --input /scan/web.tar
+
+# Keep these tags the same as in compose.yaml.
+scan-postgres:
+	$(TRIVY) $(TRIVY_FLAGS) pgvector/pgvector:1.0.0-pg18
+
+scan-redis:
+	$(TRIVY) $(TRIVY_FLAGS) redis:8.12.2-alpine
+
+scan-keycloak:
+	$(TRIVY) $(TRIVY_FLAGS) quay.io/keycloak/keycloak:26.8.4

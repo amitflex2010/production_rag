@@ -6,8 +6,9 @@ Status: Not started | In progress | Blocked | Done
 |---|---|---|---|---|---|
 | 0.1 | Project skeleton: backend, React app, Docker Compose | Done | 2026-12-26 | 67c62a0 | Branch story/0.1 reviewed; its commits are on main. Clean start healthy (5 services), /health 200, 1 test passes. |
 | 0.2 | Quality checks | Done | 2026-12-26 | cdf09f5 | Merged by PR #1 (c7e3c4f). make check passes; planted backend and frontend type errors each fail it. |
-| 0.3 | Security checks and pre-commit hooks | Not started | | | |
+| 0.3 | Security checks and pre-commit hooks | In progress | 2026-12-26 | | On branch story/0.3, awaiting review. Planted secret blocked; all scans run. make security fails on image findings in the API (Debian, no fix), Postgres, Redis and Keycloak; exceptions need approval. |
 | 0.4 | Coding standards and tracker in the repository | Not started | | | |
+| 0.5 | Continuous integration with GitHub Actions | Not started | | | Added 2026-12-26. |
 | 1.1 | Database schema and migrations | Not started | | | |
 | 1.2 | Row-level security and database roles | Not started | | | |
 | 1.3 | Sign-in with Keycloak | Not started | | | |

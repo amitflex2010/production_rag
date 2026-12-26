@@ -22,6 +22,9 @@ Acceptance: A planted secret is blocked at commit; dependency, code and image sc
 ### 0.4 Coding standards and tracker in the repository
 Acceptance: CLAUDE.md, tracker and decision record template are committed
 
+### 0.5 Continuous integration with GitHub Actions
+Acceptance: A pull request to main runs `make check` and `make security`, and a failure shows on the pull request
+
 ## Sprint 1: Foundation (weeks 1-2)
 
 ### 1.1 Database schema and migrations
