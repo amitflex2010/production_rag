@@ -1,5 +1,5 @@
 # ADR 0004: OIDC sign-in, Keycloak in development
-Status: Proposed | Date: 2026-12-26
+Status: Accepted | Date: 2026-12-26
 
 ## Decision
 The API accepts OIDC tokens and verifies signature, issuer, audience and expiry. Tenant, roles and departments come from token claims. Keycloak runs locally.

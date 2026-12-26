@@ -4,9 +4,9 @@ services:
   postgres:
     build: ./docker/postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${HELPDESK_POSTGRES_USER:?set HELPDESK_POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${HELPDESK_POSTGRES_PASSWORD:?set HELPDESK_POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -51,6 +51,21 @@ services:
       retries: 40
       start_period: 30s
 
+  # Applies database migrations once, before the API starts.
+  migrate:
+    build:
+      context: ./backend
+      target: runtime
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
+      DB_USER: ${HELPDESK_POSTGRES_USER:?set HELPDESK_POSTGRES_USER in .env}
+      DB_PASSWORD: ${HELPDESK_POSTGRES_PASSWORD:?set HELPDESK_POSTGRES_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build:
       context: ./backend
@@ -58,6 +73,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:

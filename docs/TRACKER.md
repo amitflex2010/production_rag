@@ -9,7 +9,7 @@ Status: Not started | In progress | Blocked | Done
 | 0.3 | Security checks and pre-commit hooks | Done | 2026-12-26 | fd222a3, 3e7d1b5 | Merged by PR #2 (b7d69d1). Planted secret blocked; make security passes with no exceptions. Image policy: print all high/critical, fail on those with a fix. |
 | 0.4 | Coding standards and tracker in the repository | Done | 2026-12-26 | 499f7b4 | Merged by PR #4 (e36bc60). |
 | 0.5 | Continuous integration with GitHub Actions | Done | 2026-12-26 | 8b2d46c | Added 2026-12-26. Merged by PR #3 (43f2827). Passing run on Linux; a deliberate type error failed it and was reverted. |
-| 1.1 | Database schema and migrations | Not started | | | |
+| 1.1 | Database schema and migrations | In progress | 2026-12-26 | | On branch story/1.1, awaiting review. Migrations run up, down and up; tenant_id required on every table except tenants; 8 backend tests pass. Compose variables renamed to HELPDESK_POSTGRES_*. |
 | 1.2 | Row-level security and database roles | Not started | | | |
 | 1.3 | Sign-in with Keycloak | Not started | | | |
 | 1.4 | Roles and department permissions | Not started | | | |
@@ -47,7 +47,7 @@ Status: Not started | In progress | Blocked | Done
 
 **Carried over:** nothing.
 
-**Test results:** 1 backend and 1 frontend test pass. `make check` and `make security` pass locally and in GitHub Actions. A planted secret is refused at commit; a deliberate type error failed CI. The full stack starts healthy from empty volumes (last run during 0.3). Database persistence across a restart is not tested.
+**Test results:** 1 backend and 1 frontend test pass. `make check` and `make security` pass locally and in GitHub Actions. A planted secret is refused at commit; a deliberate type error failed CI. The full stack starts healthy from empty volumes (last run during 0.3). Database persistence across a restart was confirmed later, during 1.1.
 
 **Decisions made**
 - Image scans fail only on high or critical findings that have a fix.
@@ -60,7 +60,7 @@ Status: Not started | In progress | Blocked | Done
 - The repository is public.
 - `main` has no branch protection, so a failing check does not block a merge.
 
-**Needed before Sprint 1** (recommendations, not yet accepted)
+**Needed before Sprint 1** (all accepted 2026-12-26)
 1. ADRs 0001-0005, threat model and data model are still "Proposed". Accept them, with the changes below.
 2. Row-level security (1.1, 1.2): use an explicit table list, so `alembic_version` is left out; add a test that every tenant table has forced RLS and a policy.
 3. Privileged access (1.2): a separate role that bypasses RLS, used only by migrations, tenant setup and backups, never by the API or worker.

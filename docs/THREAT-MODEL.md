@@ -1,5 +1,5 @@
 # Threat model
-Status: Proposed | Date: 2026-12-26
+Status: Accepted | Date: 2026-12-26
 
 Protect: tenant documents, questions and answers, sign-in tokens, API keys.
 Trust boundaries: browser to API; uploaded files to workers; app to database; app to OpenAI.
@@ -16,5 +16,6 @@ Trust boundaries: browser to API; uploaded files to workers; app to database; ap
 | T8 | Secrets or personal data leaked in code or logs | Secret scan, log masking | Planted secret, log test | 0.3, 5.1 |
 | T9 | Cost or service abuse | Rate limits, length limits, quotas | Over-limit tests | 3.5, 5.2 |
 | T10 | Cache, queue or file access crosses tenants | Tenant in every key, path and job | Key and path tests | 2.2 |
+| T11 | A user reads a colleague's conversation | Conversations are readable only by their owner | Another user of the same tenant requests the conversation | 1.4, 3.4 |
 
 Remaining risk: prompt injection cannot be fully prevented; limiting what the model can do reduces the impact. Review this file at the end of each sprint.

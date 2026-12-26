@@ -1,7 +1,15 @@
 # Data model
-Status: Proposed | Date: 2026-12-26
+Status: Accepted | Date: 2026-12-26
 
 Rules: every tenant-owned table has `tenant_id`; child rows link with `(tenant_id, id)`; departments for a user come from the token; `documents.current_version_id` switches versions in one update.
+
+Access and lifecycle rules:
+- A conversation is readable only by its owner.
+- A document with no department is visible to nobody in answers. Admins manage all documents, but their answers use only their own departments.
+- Deleting a document also removes its files and chunks. Saved `sources` keep only the document id and title.
+- The application role is subject to RLS. A separate role that bypasses RLS is used only by migrations, tenant setup and backups, never by the API or worker (story 1.2).
+- Every tenant table has forced RLS and a policy, and a test checks this.
+- Storage for resolved questions, quotas, embedding cost and upload details is added by the stories that need it.
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
@@ -55,8 +63,11 @@ CREATE TABLE messages (
   tenant_id uuid NOT NULL, id uuid NOT NULL, conversation_id uuid NOT NULL,
   role text NOT NULL CHECK (role IN ('user','assistant')), content text NOT NULL,
   sources jsonb, answered boolean, tokens_in int, tokens_out int, latency_ms int,
+  question_id uuid, CHECK (question_id IS NULL OR role = 'assistant'),
   created_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, id), FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations ON DELETE CASCADE);
+  PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, conversation_id, id),
+  FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations ON DELETE CASCADE,
+  FOREIGN KEY (tenant_id, conversation_id, question_id) REFERENCES messages (tenant_id, conversation_id, id) ON DELETE CASCADE);
 
 CREATE TABLE feedback (
   tenant_id uuid NOT NULL, message_id uuid NOT NULL, rating smallint NOT NULL CHECK (rating IN (-1,1)), comment text,
@@ -75,14 +86,17 @@ CREATE TABLE audit_log (
 -- Application role: owns nothing, cannot bypass RLS. Password is set outside the repository.
 CREATE ROLE app_rw LOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT USAGE ON SCHEMA public TO app_rw;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rw;
+GRANT SELECT, INSERT, UPDATE, DELETE ON tenants, users, departments, documents, document_departments,
+  document_versions, chunks, conversations, messages, feedback, tickets, audit_log TO app_rw;
 REVOKE UPDATE, DELETE ON audit_log FROM app_rw;
 REVOKE INSERT, UPDATE, DELETE ON tenants FROM app_rw;
 
 DO $$
 DECLARE t text; col text;
 BEGIN
-  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+  -- Explicit list: migration bookkeeping (alembic_version) has no tenant_id.
+  FOREACH t IN ARRAY ARRAY['tenants','users','departments','documents','document_departments',
+    'document_versions','chunks','conversations','messages','feedback','tickets','audit_log'] LOOP
     col := CASE WHEN t = 'tenants' THEN 'id' ELSE 'tenant_id' END;
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);

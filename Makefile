@@ -3,6 +3,8 @@
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
+# Backend tests run against a throwaway PostgreSQL.
+TEST_DB = docker compose -f compose.test.yaml
 
 check: lint typecheck test
 
@@ -20,7 +22,9 @@ typecheck: images
 	$(WEB) npm run typecheck
 
 test: images
-	$(API) pytest -p no:cacheprovider
+	$(TEST_DB) down -v
+	$(TEST_DB) run --build --rm api-test
+	$(TEST_DB) down -v
 	$(WEB) npm test
 
 # Stop Git Bash rewriting container paths such as /repo.

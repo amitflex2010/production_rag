@@ -7,6 +7,7 @@ Project documents are in `docs/`. Use sample data only.
 Needs Docker with Compose.
 
 1. Once: copy `.env.example` to `.env` and fill in every value.
+   Variables already set in your shell take priority over `.env`.
 2. Start everything: `docker compose up --build --wait`
 
 | Service | Address |
@@ -16,6 +17,9 @@ Needs Docker with Compose.
 | Keycloak | http://127.0.0.1:8080 |
 | PostgreSQL | 127.0.0.1:5432 |
 | Redis | not published |
+
+Database migrations run automatically (the `migrate` service). Backend tests use their own throwaway database
+(`compose.test.yaml`), so they never touch your data.
 
 Stop with `docker compose down` (add `-v` to delete the database).
 Keycloak has no volume, so `down` also discards its data. Story 1.3 should load the realm from a committed import file.

@@ -1,0 +1,29 @@
+# Throwaway database for backend tests: no published ports, data held in memory.
+name: helpdesk-test
+
+services:
+  postgres:
+    build: ./docker/postgres
+    environment:
+      # No password: reachable only on this private test network.
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: helpdesk_test
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "helpdesk_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api-test:
+    build:
+      context: ./backend
+      target: test
+    environment:
+      DB_HOST: postgres
+      DB_NAME: helpdesk_test
+      DB_USER: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy

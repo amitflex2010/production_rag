@@ -1,5 +1,5 @@
 # ADR 0001: Shared tables with row-level security
-Status: Proposed | Date: 2026-12-26
+Status: Accepted | Date: 2026-12-26
 
 ## Context
 Several companies share one system. A leak between them is the most serious failure.

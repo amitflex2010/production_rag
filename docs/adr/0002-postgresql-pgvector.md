@@ -1,5 +1,5 @@
 # ADR 0002: PostgreSQL with pgvector for search
-Status: Proposed | Date: 2026-12-26
+Status: Accepted | Date: 2026-12-26
 
 ## Decision
 Keep application data, vectors (pgvector 0.8+) and full-text search in one PostgreSQL database.
