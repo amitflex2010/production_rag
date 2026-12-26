@@ -24,6 +24,8 @@ FROM base AS runtime
 # pip is not needed at run time, and its bundled libraries carry known vulnerabilities.
 RUN python -m pip uninstall -y pip
 COPY --from=deps /opt/venv /opt/venv
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY app ./app
 RUN useradd --system --no-create-home appuser
 USER appuser

@@ -1,5 +1,5 @@
 # ADR 0005: Dramatiq on Redis for background jobs
-Status: Proposed | Date: 2026-12-26
+Status: Accepted | Date: 2026-12-26
 
 ## Decision
 Use Dramatiq with Redis for ingestion, with 3 retries and backoff. Each job carries `tenant_id`; the worker sets tenant context before any query. Job status is stored in PostgreSQL.

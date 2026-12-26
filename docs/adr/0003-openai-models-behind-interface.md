@@ -1,5 +1,5 @@
 # ADR 0003: OpenAI models behind our own interface
-Status: Proposed | Date: 2026-12-26
+Status: Accepted | Date: 2026-12-26
 
 ## Decision
 GPT-6 Luna for answers, text-embedding-3-small (1,536 dimensions) for embeddings, an open-source reranker run locally. All are called through our own interfaces; model names are configuration.
