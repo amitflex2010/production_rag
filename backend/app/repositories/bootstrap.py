@@ -8,11 +8,8 @@ from psycopg import sql
 from pydantic import SecretStr
 from sqlalchemy import URL
 
-from app.repositories.database import database_url
+from app.repositories.database import ADMIN_ROLE, APP_ROLE, database_url
 from app.settings import RolePasswords
-
-ADMIN_ROLE = "helpdesk_admin"
-APP_ROLE = "app_rw"
 
 _COMMON = "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"
 

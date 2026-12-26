@@ -5,51 +5,26 @@ from collections.abc import Callable, Iterator
 from typing import Any
 from uuid import UUID
 
-import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from app.api.auth import get_verifier
 from app.main import app
 from app.services.auth import KeysUnavailable, TokenVerifier
-
-ISSUER = "https://issuer.example.invalid/realms/helpdesk"
-AUDIENCE = "helpdesk-api"
-TENANT = "11111111-1111-4111-8111-111111111111"
-OTHER_TENANT = "22222222-2222-4222-8222-222222222222"
-KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-ATTACKER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-
-
-class StaticKeys:
-    def get(self, kid: str) -> Any:
-        return KEY.public_key() if kid == "test-key" else None
+from tests.tokens import (
+    ATTACKER_KEY,
+    AUDIENCE,
+    ISSUER,
+    OTHER_TENANT,
+    TENANT,
+    StaticKeys,
+    token,
+)
 
 
 class NoKeys:
     def get(self, kid: str) -> Any:
         raise KeysUnavailable
-
-
-def claims(**changes: Any) -> dict[str, Any]:
-    now = int(time.time())
-    values: dict[str, Any] = {
-        "iss": ISSUER,
-        "aud": AUDIENCE,
-        "sub": "user-1",
-        "iat": now,
-        "exp": now + 300,
-        "tenant_id": TENANT,
-        "departments": ["HR"],
-        "roles": ["employee", "offline_access"],
-    }
-    values.update(changes)
-    return {name: value for name, value in values.items() if value is not None}
-
-
-def token(key: Any = KEY, algorithm: str = "RS256", kid: str = "test-key", **changes: Any) -> str:
-    return jwt.encode(claims(**changes), key, algorithm=algorithm, headers={"kid": kid})
 
 
 @pytest.fixture

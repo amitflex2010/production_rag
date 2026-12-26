@@ -26,6 +26,12 @@ Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.use
 `it.admin@tenant-a.example` and `hr.user@tenant-b.example`, all with `HELPDESK_SAMPLE_USER_PASSWORD`.
 `GET /me` with a bearer token shows the identity the API reads from it.
 
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /documents`, `GET /documents/{id}` | any signed-in user | documents of their own departments only |
+| `GET /admin/documents` | admin | all of the tenant's documents |
+| `PUT /admin/documents/{id}/departments` | admin | assign departments |
+
 Stop with `docker compose down` (add `-v` to delete the database).
 Keycloak has no volume, so `down` also discards its data. The sample realm is loaded again on a fresh start; changes made in the Keycloak admin console are lost.
 
