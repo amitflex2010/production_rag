@@ -35,6 +35,10 @@ critical finding and fail on those that have a fix. Dependency and code scans fa
 To pick up newer OS fixes, rebuild with `docker compose build --no-cache --pull`.
 `make test-hooks` proves the commit hook blocks a planted secret.
 
+## Continuous integration
+
+GitHub Actions runs `make check` and `make security` on pull requests to `main` and on pushes to `main`.
+
 ## Checks
 
     make check
