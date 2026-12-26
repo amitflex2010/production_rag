@@ -1,6 +1,13 @@
-from sqlalchemy import URL
+from functools import lru_cache
+
+from sqlalchemy import URL, Engine, create_engine
 
 from app.settings import DatabaseSettings
+
+# Created by app.repositories.bootstrap.
+ADMIN_ROLE = "helpdesk_admin"
+APP_ROLE = "app_rw"
+STATEMENT_TIMEOUT_MS = 5000
 
 
 def database_url(user: str | None = None) -> URL:
@@ -14,4 +21,16 @@ def database_url(user: str | None = None) -> URL:
         port=settings.port,
         database=settings.name,
         query={"connect_timeout": str(settings.connect_timeout_seconds)},
+    )
+
+
+@lru_cache
+def get_engine() -> Engine:
+    """The API's connections. Always the role that row-level security binds, whatever DB_USER is."""
+    return create_engine(
+        database_url(user=APP_ROLE),
+        pool_pre_ping=True,
+        # Keeps bound values (later: emails, questions) out of error text, and so out of logs.
+        hide_parameters=True,
+        connect_args={"options": f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"},
     )

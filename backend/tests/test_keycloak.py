@@ -3,13 +3,19 @@
 import os
 from collections.abc import Iterator
 from typing import Any
+from uuid import UUID
 
 import httpx2
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 
 from app.api.auth import get_verifier
 from app.main import app
+from app.repositories.database import database_url, get_engine
+from tests.seed import seed_documents
 
 REALM_URL = os.environ["AUTH_ISSUER"]
 PASSWORD = os.environ["SAMPLE_USER_PASSWORD"]
@@ -101,3 +107,32 @@ def test_a_user_cannot_change_their_own_tenant_or_department(client: TestClient)
 
     body = me(client, tokens(username)["access_token"]).json()
     assert (body["tenant_id"], body["departments"]) == (TENANT_A, ["HR"])
+
+
+@pytest.fixture
+def documents(config: Config) -> Iterator[None]:
+    command.upgrade(config, "head")
+    engine = create_engine(database_url())
+    seed_documents(engine, UUID(TENANT_A), UUID(TENANT_B))
+    engine.dispose()
+    yield
+    get_engine().dispose()
+    get_engine.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("username", "expected"),
+    [
+        ("hr.user@tenant-a.example", {"hr", "shared"}),
+        ("it.admin@tenant-a.example", {"it", "shared"}),
+        ("hr.user@tenant-b.example", {"other tenant"}),
+    ],
+)
+def test_signing_in_reaches_only_that_users_documents(
+    client: TestClient, documents: None, username: str, expected: set[str]
+) -> None:
+    response = client.get(
+        "/documents", headers={"Authorization": f"Bearer {tokens(username)['access_token']}"}
+    )
+
+    assert {document["title"] for document in response.json()} == expected

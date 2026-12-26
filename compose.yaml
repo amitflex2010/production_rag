@@ -93,6 +93,10 @@ services:
       context: ./backend
       target: runtime
     environment:
+      DB_HOST: postgres
+      DB_NAME: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
+      DB_USER: app_rw
+      DB_PASSWORD: ${HELPDESK_APP_DB_PASSWORD:?set HELPDESK_APP_DB_PASSWORD in .env}
       AUTH_ISSUER: http://127.0.0.1:8080/realms/helpdesk
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs

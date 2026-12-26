@@ -1,0 +1,96 @@
+"""Document queries. Run inside tenant_transaction, which limits every statement to one tenant.
+
+Departments are not covered by row-level security, so every user-facing query must use
+visible_to. Search (story 3.1) reuses it to filter before ranking.
+"""
+
+from uuid import UUID
+
+from sqlalchemy import (
+    ColumnElement,
+    Connection,
+    RowMapping,
+    and_,
+    column,
+    exists,
+    select,
+    table,
+    text,
+)
+
+documents = table(
+    "documents", column("tenant_id"), column("id"), column("title"), column("deleted_at")
+)
+document_departments = table(
+    "document_departments", column("tenant_id"), column("document_id"), column("department_id")
+)
+departments = table("departments", column("tenant_id"), column("id"), column("code"))
+
+
+def visible_to(codes: list[str]) -> ColumnElement[bool]:
+    """A condition on documents. No departments, or none in common, means not visible."""
+    shares_a_department = exists().where(
+        document_departments.c.tenant_id == documents.c.tenant_id,
+        document_departments.c.document_id == documents.c.id,
+        departments.c.tenant_id == document_departments.c.tenant_id,
+        departments.c.id == document_departments.c.department_id,
+        departments.c.code.in_(codes),
+    )
+    return and_(documents.c.deleted_at.is_(None), shares_a_department)
+
+
+def list_visible(connection: Connection, codes: list[str]) -> list[RowMapping]:
+    query = (
+        select(documents.c.id, documents.c.title)
+        .where(visible_to(codes))
+        .order_by(documents.c.title, documents.c.id)
+    )
+    return list(connection.execute(query).mappings())
+
+
+def get_visible(connection: Connection, document_id: UUID, codes: list[str]) -> RowMapping | None:
+    query = select(documents.c.id, documents.c.title).where(
+        documents.c.id == document_id, visible_to(codes)
+    )
+    return connection.execute(query).mappings().one_or_none()
+
+
+def list_all(connection: Connection) -> list[RowMapping]:
+    """For administrators: every document of the tenant, with its department codes."""
+    query = text(
+        "SELECT d.id, d.title, "
+        "coalesce(array_agg(p.code ORDER BY p.code) FILTER (WHERE p.code IS NOT NULL), "
+        "'{}') AS departments "
+        "FROM documents d "
+        "LEFT JOIN document_departments dd "
+        "ON dd.tenant_id = d.tenant_id AND dd.document_id = d.id "
+        "LEFT JOIN departments p ON p.tenant_id = dd.tenant_id AND p.id = dd.department_id "
+        "WHERE d.deleted_at IS NULL GROUP BY d.tenant_id, d.id ORDER BY d.title, d.id"
+    )
+    return list(connection.execute(query).mappings())
+
+
+def lock_existing(connection: Connection, document_id: UUID) -> bool:
+    query = text("SELECT 1 FROM documents WHERE id = :id AND deleted_at IS NULL FOR UPDATE")
+    return connection.execute(query, {"id": document_id}).first() is not None
+
+
+def department_ids(connection: Connection, codes: set[str]) -> list[UUID]:
+    query = text("SELECT id FROM departments WHERE code = ANY(:codes)")
+    return list(connection.execute(query, {"codes": list(codes)}).scalars())
+
+
+def replace_departments(
+    connection: Connection, tenant_id: UUID, document_id: UUID, departments: list[UUID]
+) -> None:
+    connection.execute(
+        text("DELETE FROM document_departments WHERE document_id = :id"), {"id": document_id}
+    )
+    for department in departments:
+        connection.execute(
+            text(
+                "INSERT INTO document_departments (tenant_id, document_id, department_id) "
+                "VALUES (:tenant, :document, :department)"
+            ),
+            {"tenant": tenant_id, "document": document_id, "department": department},
+        )

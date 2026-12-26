@@ -41,3 +41,8 @@ def current_principal(
 
 
 CurrentPrincipal = Annotated[Principal, Depends(current_principal)]
+
+
+def require_admin(principal: CurrentPrincipal) -> None:
+    if "admin" not in principal.roles:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrator role required")
