@@ -2,7 +2,7 @@ name: helpdesk
 
 services:
   postgres:
-    image: pgvector/pgvector:1.0.0-pg18
+    build: ./docker/postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -19,7 +19,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:8.12.2-alpine
+    build: ./docker/redis
     # No published ports: reachable only inside the Compose network (ADR 0005).
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]

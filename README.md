@@ -20,6 +20,21 @@ Needs Docker with Compose.
 Stop with `docker compose down` (add `-v` to delete the database).
 Keycloak has no volume, so `down` also discards its data. Story 1.3 should load the realm from a committed import file.
 
+## After cloning
+
+    make hooks
+
+Turns on the commit hook, which blocks secrets. It needs Docker running.
+
+## Security checks
+
+    make security
+
+Scans for secrets, vulnerable dependencies, code issues and vulnerable images. Image scans print every high or
+critical finding and fail on those that have a fix. Dependency and code scans fail on their findings.
+To pick up newer OS fixes, rebuild with `docker compose build --no-cache --pull`.
+`make test-hooks` proves the commit hook blocks a planted secret.
+
 ## Checks
 
     make check

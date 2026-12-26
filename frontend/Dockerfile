@@ -5,11 +5,17 @@ RUN npm ci
 COPY . .
 
 FROM deps AS test
+RUN chown -R node:node /srv
+USER node
 CMD ["npm", "test"]
 
 FROM deps AS build
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine-slim AS runtime
+# Apply Alpine security fixes released after the base image was built.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY --from=build /srv/dist /usr/share/nginx/html
 EXPOSE 8080
