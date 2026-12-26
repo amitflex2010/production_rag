@@ -7,8 +7,8 @@ Status: Not started | In progress | Blocked | Done
 | 0.1 | Project skeleton: backend, React app, Docker Compose | Done | 2026-12-26 | 67c62a0 | Branch story/0.1 reviewed; its commits are on main. Clean start healthy (5 services), /health 200, 1 test passes. |
 | 0.2 | Quality checks | Done | 2026-12-26 | cdf09f5 | Merged by PR #1 (c7e3c4f). make check passes; planted backend and frontend type errors each fail it. |
 | 0.3 | Security checks and pre-commit hooks | Done | 2026-12-26 | fd222a3, 3e7d1b5 | Merged by PR #2 (b7d69d1). Planted secret blocked; make security passes with no exceptions. Image policy: print all high/critical, fail on those with a fix. |
-| 0.4 | Coding standards and tracker in the repository | Not started | | | |
-| 0.5 | Continuous integration with GitHub Actions | In progress | 2026-12-26 | 8b2d46c | Added 2026-12-26. Awaiting review in PR #3. Passing run on Linux; a deliberate type error failed it and was reverted. |
+| 0.4 | Coding standards and tracker in the repository | In progress | 2026-12-26 | 499f7b4 | On branch story/0.4, awaiting review in PR #4. |
+| 0.5 | Continuous integration with GitHub Actions | Done | 2026-12-26 | 8b2d46c | Added 2026-12-26. Merged by PR #3 (43f2827). Passing run on Linux; a deliberate type error failed it and was reverted. |
 | 1.1 | Database schema and migrations | Not started | | | |
 | 1.2 | Row-level security and database roles | Not started | | | |
 | 1.3 | Sign-in with Keycloak | Not started | | | |
@@ -40,3 +40,33 @@ Status: Not started | In progress | Blocked | Done
 ## Sprint log
 
 (Add one entry at the end of each sprint: done, carried over, test results, decisions.)
+
+### Sprint 0: Guardrails (2026-12-26)
+
+**Done:** 0.1, 0.2, 0.3 and 0.5 (0.5 was added during the sprint). 0.4 is in review.
+
+**Carried over:** nothing.
+
+**Test results:** 1 backend and 1 frontend test pass. `make check` and `make security` pass locally and in GitHub Actions. A planted secret is refused at commit; a deliberate type error failed CI. The full stack starts healthy from empty volumes (last run during 0.3). Database persistence across a restart is not tested.
+
+**Decisions made**
+- Image scans fail only on high or critical findings that have a fix.
+- Node 26, TypeScript 6.0.3 (lint tooling does not support 7 yet), web served by nginx mainline.
+- Redis and Postgres are local images with OS updates; `gosu` is rebuilt with a current Go.
+- Review by pull request.
+
+**Open**
+- Unfixed image findings at the 0.3 scan: API 53, Postgres 86 (1 critical), Keycloak 1.
+- The repository is public.
+- `main` has no branch protection, so a failing check does not block a merge.
+
+**Needed before Sprint 1** (recommendations, not yet accepted)
+1. ADRs 0001-0005, threat model and data model are still "Proposed". Accept them, with the changes below.
+2. Row-level security (1.1, 1.2): use an explicit table list, so `alembic_version` is left out; add a test that every tenant table has forced RLS and a policy.
+3. Privileged access (1.2): a separate role that bypasses RLS, used only by migrations, tenant setup and backups, never by the API or worker.
+4. Conversations (1.4): only their owner can read them; add this to the threat model with a test.
+5. Departments (1.4): a document with no department is visible to nobody in answers; admins manage all documents but get answers from their own departments only.
+6. Deletion (2.5): deleting a document also removes its files and chunks; saved sources keep only the id and title.
+7. Missing storage: add the question-to-answer link in 1.1; add the rest (resolved questions, quotas, embedding cost, upload details) in the stories that need it.
+8. Streaming (3.4): check citations before showing the answer, then stream it to the screen.
+9. Reranker speed (5.3): measure it in 3.2, before the load test depends on it.
