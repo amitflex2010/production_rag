@@ -16,6 +16,30 @@ services:
       timeout: 3s
       retries: 30
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://keycloak:8080
+      # Throwaway: this Keycloak is reachable only on the private test network.
+      HELPDESK_SAMPLE_USER_PASSWORD: throwaway
+    volumes:
+      - ./docker/keycloak/helpdesk-realm.json:/opt/keycloak/data/import/helpdesk-realm.json:ro
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '200 OK' <&3
+      interval: 3s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
   api-test:
     build:
       context: ./backend
@@ -25,6 +49,12 @@ services:
       DB_NAME: helpdesk_test
       # Migrations run as the admin role, as they do in the real stack.
       DB_USER: helpdesk_admin
+      AUTH_ISSUER: http://keycloak:8080/realms/helpdesk
+      AUTH_AUDIENCE: helpdesk-api
+      AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
+      SAMPLE_USER_PASSWORD: throwaway
     depends_on:
       postgres:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy

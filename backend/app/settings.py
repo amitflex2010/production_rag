@@ -1,4 +1,4 @@
-from pydantic import Field, SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,3 +31,14 @@ class RolePasswords(BaseSettings):
 
     admin_password: SecretStr = Field(min_length=1)
     app_password: SecretStr = Field(min_length=1)
+
+
+class AuthSettings(BaseSettings):
+    """How to check tokens, from AUTH_* variables."""
+
+    model_config = SettingsConfigDict(env_prefix="AUTH_")
+
+    issuer: str = Field(min_length=1)
+    audience: str = Field(min_length=1)
+    jwks_url: AnyHttpUrl
+    jwks_timeout_seconds: float = 5
