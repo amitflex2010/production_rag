@@ -24,4 +24,6 @@ jobs:
           fetch-depth: 0 # the secret scan reads the whole history
           persist-credentials: false
       - run: make check
+      # Report security results even when the checks above fail.
       - run: make security
+        if: ${{ !cancelled() }}
