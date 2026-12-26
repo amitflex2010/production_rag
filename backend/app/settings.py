@@ -8,3 +8,5 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+PLANTED: int = "not a number"
