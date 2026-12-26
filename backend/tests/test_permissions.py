@@ -9,6 +9,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.exc import DBAPIError
 
 from app.api.auth import get_verifier
 from app.main import app
@@ -179,3 +180,11 @@ def test_only_its_owner_can_fetch_a_conversation(admin_db: Engine, world: World)
         assert get_owned_conversation(connection, conversation, "colleague") is None
     with tenant_transaction(get_engine(), UUID(OTHER_TENANT)) as connection:
         assert get_owned_conversation(connection, conversation, "owner") is None
+
+
+def test_database_errors_do_not_carry_parameter_values(admin_db: Engine) -> None:
+    # Error text reaches the log; values such as emails and questions must not.
+    with pytest.raises(DBAPIError) as caught, get_engine().connect() as connection:
+        connection.execute(text("SELECT CAST(:value AS uuid)"), {"value": "private-marker"})
+
+    assert "private-marker" not in str(caught.value).split("[SQL:")[1]

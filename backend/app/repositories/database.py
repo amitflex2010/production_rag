@@ -30,5 +30,7 @@ def get_engine() -> Engine:
     return create_engine(
         database_url(user=APP_ROLE),
         pool_pre_ping=True,
+        # Keeps bound values (later: emails, questions) out of error text, and so out of logs.
+        hide_parameters=True,
         connect_args={"options": f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"},
     )
