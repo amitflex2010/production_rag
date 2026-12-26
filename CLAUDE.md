@@ -9,6 +9,14 @@ Before a story, read the related files in docs/adr/, docs/THREAT-MODEL.md and do
 - Done means: criteria met, tests added, `make check` passes (from story 0.2), change merged by pull request or reviewed branch.
 - After every story, update docs/TRACKER.md (status, date, commit, notes) in the same change.
 - At the end of each sprint, add a sprint log entry and stop for review.
+- One branch and pull request per story; the user merges it.
+- A commit cannot hold its own hash: record a story's commit hash in the next commit.
+- New decision records start from docs/adr/0000-template.md.
+
+## Commands
+- `make hooks`: once per clone; turns on the commit hook that blocks secrets (needs Docker).
+- `make check`: lint, type checks and tests.
+- `make security`: secret, dependency, code and image scans. Image scans print every high or critical finding and fail only on those with a fix. Ask before adding any exception.
 
 ## Guardrails
 - Never commit secrets or .env. Never put real company or personal data in the project.
