@@ -1,0 +1,96 @@
+"""Signs in to a real Keycloak, loaded with the committed realm, and calls the API."""
+
+import os
+from collections.abc import Iterator
+from typing import Any
+
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.auth import get_verifier
+from app.main import app
+
+REALM_URL = os.environ["AUTH_ISSUER"]
+PASSWORD = os.environ["SAMPLE_USER_PASSWORD"]
+TENANT_A = "11111111-1111-4111-8111-111111111111"
+TENANT_B = "22222222-2222-4222-8222-222222222222"
+
+
+def tokens(username: str) -> dict[str, Any]:
+    response = httpx2.post(
+        f"{REALM_URL}/protocol/openid-connect/token",
+        data={
+            "grant_type": "password",
+            "client_id": "helpdesk-dev-cli",
+            "username": username,
+            "password": PASSWORD,
+            "scope": "openid",
+        },
+        timeout=10,
+    )
+    assert response.status_code == 200, response.json().get("error_description")
+    body: dict[str, Any] = response.json()
+    return body
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    get_verifier.cache_clear()
+    yield TestClient(app)
+
+
+def me(client: TestClient, bearer: str) -> Any:
+    return client.get("/me", headers={"Authorization": f"Bearer {bearer}"})
+
+
+@pytest.mark.parametrize(
+    ("username", "tenant", "departments", "roles"),
+    [
+        ("hr.user@tenant-a.example", TENANT_A, ["HR"], ["employee"]),
+        ("it.admin@tenant-a.example", TENANT_A, ["IT"], ["admin", "employee"]),
+        ("hr.user@tenant-b.example", TENANT_B, ["HR"], ["employee"]),
+    ],
+)
+def test_a_signed_in_user_gets_their_own_tenant_and_departments(
+    client: TestClient, username: str, tenant: str, departments: list[str], roles: list[str]
+) -> None:
+    response = me(client, tokens(username)["access_token"])
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["tenant_id"], body["departments"], sorted(body["roles"])) == (
+        tenant,
+        departments,
+        roles,
+    )
+
+
+def test_access_tokens_last_five_minutes(client: TestClient) -> None:
+    assert tokens("hr.user@tenant-a.example")["expires_in"] == 300
+
+
+@pytest.mark.parametrize("kind", ["id_token", "refresh_token"])
+def test_other_keycloak_tokens_are_not_accepted(client: TestClient, kind: str) -> None:
+    assert me(client, tokens("hr.user@tenant-a.example")[kind]).status_code == 401
+
+
+def test_a_user_cannot_change_their_own_tenant_or_department(client: TestClient) -> None:
+    username = "hr.user@tenant-a.example"
+    headers = {
+        "Authorization": f"Bearer {tokens(username)['access_token']}",
+        "Accept": "application/json",
+    }
+    account = httpx2.get(f"{REALM_URL}/account", headers=headers, timeout=10)
+    assert account.status_code == 200, "the self-service account API must be reachable"
+    profile = {key: value for key, value in account.json().items() if key != "userProfileMetadata"}
+    profile["attributes"] = {
+        **profile.get("attributes", {}),
+        "tenant_id": [TENANT_B],
+        "departments": ["IT"],
+    }
+
+    httpx2.post(f"{REALM_URL}/account", headers=headers, json=profile, timeout=10)
+
+    body = me(client, tokens(username)["access_token"]).json()
+    assert (body["tenant_id"], body["departments"]) == (TENANT_A, ["HR"])

@@ -22,6 +22,10 @@ On start, `bootstrap` creates the database roles and `migrate` applies migration
 is limited by row-level security; set the tenant with `tenant_transaction`. Backend tests use their own throwaway database
 (`compose.test.yaml`), so they never touch your data.
 
+Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.user@tenant-a.example`,
+`it.admin@tenant-a.example` and `hr.user@tenant-b.example`, all with `HELPDESK_SAMPLE_USER_PASSWORD`.
+`GET /me` with a bearer token shows the identity the API reads from it.
+
 Stop with `docker compose down` (add `-v` to delete the database).
 Keycloak has no volume, so `down` also discards its data. Story 1.3 should load the realm from a committed import file.
 
