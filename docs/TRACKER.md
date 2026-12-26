@@ -12,7 +12,7 @@ Status: Not started | In progress | Blocked | Done
 | 1.1 | Database schema and migrations | Done | 2026-12-26 | 7eed4f7 | Merged by PR #5 (d0e8e4e). Migrations run up, down and up; tenant_id required on every table except tenants; 8 backend tests pass. Compose variables renamed to HELPDESK_POSTGRES_*. |
 | 1.2 | Row-level security and database roles | Done | 2026-12-26 | 54bed0d | Merged by PR #6 (31d27fe). app_rw cannot read, change or insert another tenant's rows; queries without context fail; upgrade from a 1.1 database works; 74 backend tests pass. |
 | 1.3 | Sign-in with Keycloak | Done | 2026-12-26 | ffd7432, 10f39bc | Merged by PR #7 (0cc23ab). Bad or missing tokens get 401; tenant and departments come from the token; verified against a real Keycloak; 110 backend tests pass. |
-| 1.4 | Roles and department permissions | In progress | 2026-12-26 | ccc9d4d, 4131e19 | On branch story/1.4, awaiting review. Users see only their departments' documents; non-admins get 403; the API connects as app_rw with the token's tenant; 134 backend tests pass. |
+| 1.4 | Roles and department permissions | In progress | 2026-12-26 | ccc9d4d, 4131e19 | On branch story/1.4, awaiting review in PR #8. Users see only their departments' documents; non-admins get 403; the API connects as app_rw with the token's tenant; 134 backend tests pass. |
 | 1.5 | Sample policies and 50 test questions | Not started | | | |
 | 2.1 | Document upload | Not started | | | |
 | 2.2 | Background processing | Not started | | | |
