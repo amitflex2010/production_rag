@@ -20,7 +20,9 @@ Needs Docker with Compose.
 Stop with `docker compose down` (add `-v` to delete the database).
 Keycloak has no volume, so `down` also discards its data. Story 1.3 should load the realm from a committed import file.
 
-## Backend tests
+## Checks
 
-    docker build --target test -t helpdesk-api-test backend
-    docker run --rm helpdesk-api-test
+    make check
+
+Runs lint, type checks and tests for the backend and frontend, in containers. Needs GNU Make and Docker.
+`make lint`, `make typecheck` and `make test` run one part.
