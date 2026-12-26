@@ -18,6 +18,7 @@ Needs Docker with Compose.
 | Redis | not published |
 
 Stop with `docker compose down` (add `-v` to delete the database).
+Keycloak has no volume, so `down` also discards its data. Story 1.3 should load the realm from a committed import file.
 
 ## Backend tests
 
