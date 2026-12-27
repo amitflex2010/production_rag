@@ -51,7 +51,7 @@ ALTER TABLE documents ADD FOREIGN KEY (tenant_id, id, current_version_id)
 CREATE TABLE chunks (
   tenant_id uuid NOT NULL, id uuid NOT NULL, version_id uuid NOT NULL, position int NOT NULL,
   heading text, page int, content text NOT NULL, content_hash text NOT NULL,
-  embedding vector(1536) NOT NULL, embedding_model text NOT NULL,
+  embedding vector(1536), embedding_model text, -- empty until story 2.4; set together (CHECK)
   search tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
   PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, version_id, position),
   FOREIGN KEY (tenant_id, version_id) REFERENCES document_versions ON DELETE CASCADE);

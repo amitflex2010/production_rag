@@ -10,6 +10,8 @@ class FileStorage(Protocol):
 
     def delete(self, key: str) -> None: ...
 
+    def read(self, key: str) -> bytes: ...
+
     def size(self, key: str) -> int:
         """Raises FileNotFoundError when there is no such file."""
         ...
@@ -20,6 +22,10 @@ class LocalStorage:
 
     def __init__(self, root: Path) -> None:
         self._root = root.resolve()
+
+    @property
+    def root(self) -> Path:
+        return self._root
 
     def _path(self, key: str) -> Path:
         path = (self._root / key).resolve()
@@ -43,3 +49,6 @@ class LocalStorage:
 
     def size(self, key: str) -> int:
         return self._path(key).stat().st_size
+
+    def read(self, key: str) -> bytes:
+        return self._path(key).read_bytes()
