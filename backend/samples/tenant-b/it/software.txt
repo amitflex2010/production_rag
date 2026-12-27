@@ -1,0 +1,22 @@
+# Software and licences - Quillstone Labs
+
+## Installing software
+Install applications from the company software centre. Anything not listed there needs a request to the service desk, which checks licensing and security before you may use it.
+
+## Approval time
+Requests for new software are answered within ten working days. Tools that handle customer data also need a data protection assessment, which can take considerably longer.
+
+## Paid subscriptions
+Software subscriptions costing more than 40 euros a month need budget approval from your department head and must be bought by procurement, not on a personal card.
+
+## Artificial intelligence tools
+Only the assistants approved by IT may be used for work. Customer data may be used only in the approved assistant inside our own tenancy, and check their output before relying on it.
+
+## Browser extensions
+Only extensions on the approved list may be added to the work browser. Extensions can read everything on a page, so unapproved ones are removed automatically overnight.
+
+## Unused licences
+Licences not used for 60 days are reclaimed and given to someone else. You can ask for it back at any time through the service desk if you need it again.
+
+## Open source code
+Developers may use open source libraries under permissive licences. Copyleft licences need written agreement from the architecture board before the code is added to a product.

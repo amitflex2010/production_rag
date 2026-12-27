@@ -170,6 +170,35 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "id": "bbbbbbbb-0000-4000-8000-000000000002",
+      "username": "it.admin@tenant-b.example",
+      "email": "it.admin@tenant-b.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Sample",
+      "lastName": "User",
+      "attributes": {
+        "tenant_id": [
+          "22222222-2222-4222-8222-222222222222"
+        ],
+        "departments": [
+          "IT"
+        ]
+      },
+      "realmRoles": [
+        "default-roles-helpdesk",
+        "employee",
+        "admin"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${HELPDESK_SAMPLE_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,22 @@
+# Remote access and network - Quillstone Labs
+
+## VPN
+Connect to the VPN before using internal systems from outside the office. The session ends after 8 hours and you sign in again with your second factor to continue working.
+
+## Public Wi-Fi
+Public networks in cafes, hotels and trains may be used only through your phone's hotspot, never directly. Do not open confidential documents where others can read your screen.
+
+## Guest network
+Visitors use the guest wireless network, whose access code is valid for one week. Reception issues it; employees must not give visitors access to the staff network.
+
+## Home routers
+Change the default administrator password on your home router and keep its firmware current. Use WPA3 encryption; IT can advise but does not configure personal equipment.
+
+## Access requests
+New access to a system is requested through the service desk and approved by the system owner. Allow three working days; urgent cases need a manager to say why.
+
+## Access reviews
+System owners review who has access every three months. Rights that are no longer needed are removed, and you may be asked to confirm that you still use a system.
+
+## Administrator rights
+You do not have administrator rights on your laptop by default. They can be granted for up to 7 days for a stated task and are removed automatically afterwards.

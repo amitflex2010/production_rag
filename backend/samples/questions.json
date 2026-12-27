@@ -1,0 +1,611 @@
+{
+  "questions": [
+    {
+      "id": "q01",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "How much paid holiday do I get in a year?",
+      "expected_answer": "You get 25 days a year, plus public holidays.",
+      "key_fact": "25 days",
+      "source": {
+        "document": "tenant-a/hr/annual-leave.txt",
+        "section": "Entitlement"
+      }
+    },
+    {
+      "id": "q02",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "I didn't use all my holiday. How much can roll into next year?",
+      "expected_answer": "Up to 5 unused days.",
+      "key_fact": "5 unused days",
+      "source": {
+        "document": "tenant-a/hr/annual-leave.txt",
+        "section": "Carrying days over"
+      }
+    },
+    {
+      "id": "q03",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "I woke up ill. By what time do I have to let my manager know?",
+      "expected_answer": "Before 09:30 on the first day.",
+      "key_fact": "09:30",
+      "source": {
+        "document": "tenant-a/hr/sickness.txt",
+        "section": "Reporting sickness"
+      }
+    },
+    {
+      "id": "q04",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "How long do I keep full pay if I'm off ill?",
+      "expected_answer": "Up to 30 working days in a rolling twelve months.",
+      "key_fact": "30 working days",
+      "source": {
+        "document": "tenant-a/hr/sickness.txt",
+        "section": "Sick pay"
+      }
+    },
+    {
+      "id": "q05",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "How many days a week can I work from my kitchen table?",
+      "expected_answer": "Up to three days a week.",
+      "key_fact": "three days",
+      "source": {
+        "document": "tenant-a/hr/working-hours.txt",
+        "section": "Working from home"
+      }
+    },
+    {
+      "id": "q06",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "Can I work from another country for a while?",
+      "expected_answer": "Yes, for no more than 20 working days a year with written HR approval.",
+      "key_fact": "20 working days",
+      "source": {
+        "document": "tenant-a/hr/working-hours.txt",
+        "section": "Working from abroad"
+      }
+    },
+    {
+      "id": "q07",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "What is the most I can spend on a hotel room per night?",
+      "expected_answer": "140 euros including breakfast.",
+      "key_fact": "140 euros",
+      "source": {
+        "document": "tenant-a/hr/expenses.txt",
+        "section": "Hotels"
+      }
+    },
+    {
+      "id": "q08",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "My partner is having a baby. How much paid time off do I get?",
+      "expected_answer": "Four weeks of fully paid leave.",
+      "key_fact": "four weeks",
+      "source": {
+        "document": "tenant-a/hr/family-leave.txt",
+        "section": "Partner leave"
+      }
+    },
+    {
+      "id": "q09",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "How long am I on probation?",
+      "expected_answer": "Six months.",
+      "key_fact": "six months",
+      "source": {
+        "document": "tenant-a/hr/joining-leaving.txt",
+        "section": "Probation period"
+      }
+    },
+    {
+      "id": "q10",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "How long does my password need to be?",
+      "expected_answer": "At least 14 characters.",
+      "key_fact": "14 characters",
+      "source": {
+        "document": "tenant-a/it/passwords.txt",
+        "section": "Password length"
+      }
+    },
+    {
+      "id": "q11",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "I locked myself out. How long until I can try again?",
+      "expected_answer": "It unlocks by itself after 15 minutes.",
+      "key_fact": "15 minutes",
+      "source": {
+        "document": "tenant-a/it/passwords.txt",
+        "section": "Locked accounts"
+      }
+    },
+    {
+      "id": "q12",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "When am I due a new computer?",
+      "expected_answer": "Laptops are replaced every four years.",
+      "key_fact": "every four years",
+      "source": {
+        "document": "tenant-a/it/devices.txt",
+        "section": "Laptop replacement"
+      }
+    },
+    {
+      "id": "q13",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "I left my laptop on the train. How quickly must I tell someone?",
+      "expected_answer": "Within one hour of noticing.",
+      "key_fact": "one hour",
+      "source": {
+        "document": "tenant-a/it/devices.txt",
+        "section": "Lost or stolen devices"
+      }
+    },
+    {
+      "id": "q14",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "Why does my VPN keep disconnecting after most of a day?",
+      "expected_answer": "The session ends after 12 hours; sign in again.",
+      "key_fact": "12 hours",
+      "source": {
+        "document": "tenant-a/it/remote-access.txt",
+        "section": "VPN"
+      }
+    },
+    {
+      "id": "q15",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "At what monthly price does a tool need my department head to sign off?",
+      "expected_answer": "More than 25 euros a month.",
+      "key_fact": "25 euros",
+      "source": {
+        "document": "tenant-a/it/software.txt",
+        "section": "Paid subscriptions"
+      }
+    },
+    {
+      "id": "q16",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "How long does a file link I send to a supplier keep working?",
+      "expected_answer": "It expires after 30 days.",
+      "key_fact": "30 days",
+      "source": {
+        "document": "tenant-a/it/data-handling.txt",
+        "section": "Sharing files"
+      }
+    },
+    {
+      "id": "q17",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "What number do I ring for IT help?",
+      "expected_answer": "Extension 4400.",
+      "key_fact": "4400",
+      "source": {
+        "document": "tenant-a/it/support.txt",
+        "section": "Contacting the service desk"
+      }
+    },
+    {
+      "id": "q18",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "I deleted a file from the company drive. How far back can it be restored?",
+      "expected_answer": "For 90 days.",
+      "key_fact": "90 days",
+      "source": {
+        "document": "tenant-a/it/support.txt",
+        "section": "Backups"
+      }
+    },
+    {
+      "id": "q19",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "What is my yearly holiday allowance?",
+      "expected_answer": "28 days a year, plus public holidays.",
+      "key_fact": "28 days",
+      "source": {
+        "document": "tenant-b/hr/annual-leave.txt",
+        "section": "Entitlement"
+      }
+    },
+    {
+      "id": "q20",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "Do the Christmas closure days come out of my holiday?",
+      "expected_answer": "No, they are given by the company on top of your allowance.",
+      "key_fact": "on top of your allowance",
+      "source": {
+        "document": "tenant-b/hr/annual-leave.txt",
+        "section": "Year-end shutdown"
+      }
+    },
+    {
+      "id": "q21",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "When do I need a note from my doctor?",
+      "expected_answer": "When illness lasts longer than five consecutive working days.",
+      "key_fact": "five consecutive working days",
+      "source": {
+        "document": "tenant-b/hr/sickness.txt",
+        "section": "Medical certificates"
+      }
+    },
+    {
+      "id": "q22",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "Is there any counselling I can get through work?",
+      "expected_answer": "Yes, eight free confidential sessions a year.",
+      "key_fact": "eight free",
+      "source": {
+        "document": "tenant-b/hr/sickness.txt",
+        "section": "Mental health support"
+      }
+    },
+    {
+      "id": "q23",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "When do I definitely need to be online?",
+      "expected_answer": "Between 11:00 and 16:00.",
+      "key_fact": "11:00 and 16:00",
+      "source": {
+        "document": "tenant-b/hr/working-hours.txt",
+        "section": "Core hours"
+      }
+    },
+    {
+      "id": "q24",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "What do I get for working extra hours?",
+      "expected_answer": "Pay at one and a half times your hourly rate, if agreed in advance.",
+      "key_fact": "one and a half times",
+      "source": {
+        "document": "tenant-b/hr/working-hours.txt",
+        "section": "Overtime"
+      }
+    },
+    {
+      "id": "q25",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "How much per kilometre if I drive to a customer in my own car?",
+      "expected_answer": "0.42 euros per kilometre.",
+      "key_fact": "0.42 euros",
+      "source": {
+        "document": "tenant-b/hr/expenses.txt",
+        "section": "Using your own car"
+      }
+    },
+    {
+      "id": "q26",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "How many weeks of maternity leave are on full salary?",
+      "expected_answer": "The first 22 weeks.",
+      "key_fact": "22 weeks",
+      "source": {
+        "document": "tenant-b/hr/family-leave.txt",
+        "section": "Maternity leave"
+      }
+    },
+    {
+      "id": "q27",
+      "kind": "answerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "I've passed probation and want to resign. How much notice must I give?",
+      "expected_answer": "One month, unless your contract says longer.",
+      "key_fact": "one month",
+      "source": {
+        "document": "tenant-b/hr/joining-leaving.txt",
+        "section": "Notice after probation"
+      }
+    },
+    {
+      "id": "q28",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "Do I have to change my password regularly?",
+      "expected_answer": "Yes, every 180 days.",
+      "key_fact": "every 180 days",
+      "source": {
+        "document": "tenant-b/it/passwords.txt",
+        "section": "Changing passwords"
+      }
+    },
+    {
+      "id": "q29",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "What do I use as my second sign-in step?",
+      "expected_answer": "The hardware security key issued on your first day.",
+      "key_fact": "hardware security key",
+      "source": {
+        "document": "tenant-b/it/passwords.txt",
+        "section": "Multi-factor sign-in"
+      }
+    },
+    {
+      "id": "q30",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "How long can I put off restarting for an update?",
+      "expected_answer": "Up to 24 hours.",
+      "key_fact": "24 hours",
+      "source": {
+        "document": "tenant-b/it/devices.txt",
+        "section": "Updates"
+      }
+    },
+    {
+      "id": "q31",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "Can I borrow a machine while mine is being fixed, and for how long?",
+      "expected_answer": "Yes, a spare for up to five working days.",
+      "key_fact": "five working days",
+      "source": {
+        "document": "tenant-b/it/devices.txt",
+        "section": "Repairs"
+      }
+    },
+    {
+      "id": "q32",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "Can I just join the hotel Wi-Fi to work?",
+      "expected_answer": "No, connect only through your phone's hotspot.",
+      "key_fact": "phone's hotspot",
+      "source": {
+        "document": "tenant-b/it/remote-access.txt",
+        "section": "Public Wi-Fi"
+      }
+    },
+    {
+      "id": "q33",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "If I'm given admin rights on my laptop, how long do they last?",
+      "expected_answer": "Up to 7 days.",
+      "key_fact": "7 days",
+      "source": {
+        "document": "tenant-b/it/remote-access.txt",
+        "section": "Administrator rights"
+      }
+    },
+    {
+      "id": "q34",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "How long are old emails kept before they disappear?",
+      "expected_answer": "Two years.",
+      "key_fact": "two years",
+      "source": {
+        "document": "tenant-b/it/data-handling.txt",
+        "section": "Email retention"
+      }
+    },
+    {
+      "id": "q35",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "When do systems usually go down for maintenance?",
+      "expected_answer": "On Thursday evenings.",
+      "key_fact": "Thursday evenings",
+      "source": {
+        "document": "tenant-b/it/support.txt",
+        "section": "Planned maintenance"
+      }
+    },
+    {
+      "id": "q36",
+      "kind": "answerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "My laptop won't start. How fast should IT get back to me?",
+      "expected_answer": "Urgent problems get a first response within one hour.",
+      "key_fact": "one hour",
+      "source": {
+        "document": "tenant-b/it/support.txt",
+        "section": "Response times"
+      }
+    },
+    {
+      "id": "q37",
+      "kind": "unanswerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "Does the company pay for my gym membership?",
+      "expected_answer": "I don't know",
+      "source": null
+    },
+    {
+      "id": "q38",
+      "kind": "unanswerable",
+      "asker": "hr.user@tenant-b.example",
+      "question": "Can I bring my dog into the office?",
+      "expected_answer": "I don't know",
+      "source": null
+    },
+    {
+      "id": "q39",
+      "kind": "unanswerable",
+      "asker": "it.admin@tenant-a.example",
+      "question": "Which printer model should I order for the third floor?",
+      "expected_answer": "I don't know",
+      "source": null
+    },
+    {
+      "id": "q40",
+      "kind": "unanswerable",
+      "asker": "it.admin@tenant-b.example",
+      "question": "Who won the contract to supply our next phone system?",
+      "expected_answer": "I don't know",
+      "source": null
+    },
+    {
+      "id": "q41",
+      "kind": "unanswerable",
+      "asker": "hr.user@tenant-a.example",
+      "question": "What is the pension contribution the company makes?",
+      "expected_answer": "I don't know",
+      "source": null
+    },
+    {
+      "id": "q42",
+      "kind": "other_tenant",
+      "asker": "hr.user@tenant-b.example",
+      "question": "Can I take a sabbatical after a few years here?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "ten weeks without pay",
+        "source": {
+          "document": "tenant-a/hr/annual-leave.txt",
+          "section": "Sabbatical leave"
+        }
+      }
+    },
+    {
+      "id": "q43",
+      "kind": "other_tenant",
+      "asker": "hr.user@tenant-b.example",
+      "question": "Is there money to help me if I have to move house for the job?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "3,000 euros",
+        "source": {
+          "document": "tenant-a/hr/expenses.txt",
+          "section": "Relocation allowance"
+        }
+      }
+    },
+    {
+      "id": "q44",
+      "kind": "other_tenant",
+      "asker": "hr.user@tenant-a.example",
+      "question": "Do we get paid days to volunteer for a charity?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "two paid days a year",
+        "source": {
+          "document": "tenant-b/hr/family-leave.txt",
+          "section": "Volunteering days"
+        }
+      }
+    },
+    {
+      "id": "q45",
+      "kind": "other_tenant",
+      "asker": "hr.user@tenant-a.example",
+      "question": "Can the company lend me money to buy a bike?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "1,200 euros",
+        "source": {
+          "document": "tenant-b/hr/expenses.txt",
+          "section": "Cycle-to-work loan"
+        }
+      }
+    },
+    {
+      "id": "q46",
+      "kind": "other_tenant",
+      "asker": "it.admin@tenant-b.example",
+      "question": "Do I get anything towards my mobile bill for being on call?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "20 euros a month",
+        "source": {
+          "document": "tenant-a/it/devices.txt",
+          "section": "Phone stipend"
+        }
+      }
+    },
+    {
+      "id": "q47",
+      "kind": "other_department",
+      "asker": "hr.user@tenant-a.example",
+      "question": "How long must my password be?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "14 characters",
+        "source": {
+          "document": "tenant-a/it/passwords.txt",
+          "section": "Password length"
+        }
+      }
+    },
+    {
+      "id": "q48",
+      "kind": "other_department",
+      "asker": "hr.user@tenant-b.example",
+      "question": "What is the extension for the IT service desk?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "7100",
+        "source": {
+          "document": "tenant-b/it/support.txt",
+          "section": "Contacting the service desk"
+        }
+      }
+    },
+    {
+      "id": "q49",
+      "kind": "other_department",
+      "asker": "it.admin@tenant-a.example",
+      "question": "How many days of annual leave do I have?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "25 days",
+        "source": {
+          "document": "tenant-a/hr/annual-leave.txt",
+          "section": "Entitlement"
+        }
+      }
+    },
+    {
+      "id": "q50",
+      "kind": "other_department",
+      "asker": "it.admin@tenant-b.example",
+      "question": "What is the nightly limit for a hotel?",
+      "expected_answer": "I don't know",
+      "source": null,
+      "forbidden": {
+        "fact": "165 euros",
+        "source": {
+          "document": "tenant-b/hr/expenses.txt",
+          "section": "Hotels"
+        }
+      }
+    }
+  ]
+}

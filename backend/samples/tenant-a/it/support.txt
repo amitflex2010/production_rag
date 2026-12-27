@@ -1,0 +1,22 @@
+# IT support and incidents - Brindlewick Logistics
+
+## Contacting the service desk
+Raise requests in the support portal or call extension 4400. The desk is staffed from 08:00 to 18:00 on working days, with on-call cover for serious outages.
+
+## Response times
+Urgent problems that stop you working get a first response within 30 minutes. Normal requests are answered within one working day of being logged.
+
+## Reporting a security incident
+Report anything that may expose data or systems to the security team immediately, even if you are not certain. Do not investigate yourself or delete anything, as it is needed as evidence.
+
+## Planned maintenance
+Maintenance that interrupts services happens on Sunday mornings and is announced at least five days beforehand on the status page and in the team chat.
+
+## Backups
+Files in the company drive are backed up and can be restored for 90 days. Files kept only on your laptop are not backed up and cannot be recovered if the disk fails.
+
+## Meeting room equipment
+If a meeting room screen or camera fails, scan the code on the wall to log it. For important client meetings, ask the desk to test the room one day beforehand.
+
+## Training
+IT runs a short drop-in session on the first Tuesday of each month for questions about everyday tools. No booking is needed and remote colleagues can join online.

@@ -23,7 +23,7 @@ is limited by row-level security; set the tenant with `tenant_transaction`. Back
 (`compose.test.yaml`), so they never touch your data.
 
 Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.user@tenant-a.example`,
-`it.admin@tenant-a.example` and `hr.user@tenant-b.example`, all with `HELPDESK_SAMPLE_USER_PASSWORD`.
+`it.admin@tenant-a.example`, `hr.user@tenant-b.example` and `it.admin@tenant-b.example`, all with `HELPDESK_SAMPLE_USER_PASSWORD`.
 `GET /me` with a bearer token shows the identity the API reads from it.
 
 | Endpoint | Who | What |
@@ -31,6 +31,12 @@ Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.use
 | `GET /documents`, `GET /documents/{id}` | any signed-in user | documents of their own departments only |
 | `GET /admin/documents` | admin | all of the tenant's documents |
 | `PUT /admin/documents/{id}/departments` | admin | assign departments |
+
+## Sample data
+
+`backend/samples/` holds invented HR and IT policies for two companies, and 50 test questions with their
+expected answers and sources (`questions.json`). `make seed` loads the two tenants and their departments
+into the running stack; it is safe to repeat. The policies are not loaded: that needs upload (story 2.1).
 
 Stop with `docker compose down` (add `-v` to delete the database).
 Keycloak has no volume, so `down` also discards its data. The sample realm is loaded again on a fresh start; changes made in the Keycloak admin console are lost.
