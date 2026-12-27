@@ -13,8 +13,8 @@ Status: Not started | In progress | Blocked | Done
 | 1.2 | Row-level security and database roles | Done | 2026-12-26 | 54bed0d | Merged by PR #6 (31d27fe). app_rw cannot read, change or insert another tenant's rows; queries without context fail; upgrade from a 1.1 database works; 74 backend tests pass. |
 | 1.3 | Sign-in with Keycloak | Done | 2026-12-26 | ffd7432, 10f39bc | Merged by PR #7 (0cc23ab). Bad or missing tokens get 401; tenant and departments come from the token; verified against a real Keycloak; 110 backend tests pass. |
 | 1.4 | Roles and department permissions | Done | 2026-12-26 | ccc9d4d, 4131e19 | Merged by PR #8 (20ce11e). Users see only their departments' documents; non-admins get 403; the API connects as app_rw with the token's tenant; 134 backend tests pass. |
-| 1.5 | Sample policies and 50 test questions | In progress | 2026-12-27 | db2f78e | On branch story/1.5, awaiting review in PR #9. Two invented companies with HR and IT policies; 50 questions with expected answers and sources; make seed loads tenants and departments; 200 backend tests pass. |
-| 2.1 | Document upload | Not started | | | |
+| 1.5 | Sample policies and 50 test questions | Done | 2026-12-27 | db2f78e | Merged by PR #9 (24788b8). Two invented companies with HR and IT policies; 50 questions with expected answers and sources; make seed loads tenants and departments; 200 backend tests pass. |
+| 2.1 | Document upload | In progress | 2026-12-27 | 6ea3dc2, 34212e3 | On branch story/2.1, awaiting review in PR #10. Admins upload PDF, Word and text up to 20 MB; sign-in is checked before the file is read; files on a volume, versions queued until 2.2; make upload-samples loads the 24 policies; 242 backend tests pass. |
 | 2.2 | Background processing | Not started | | | |
 | 2.3 | Parsing and chunking | Not started | | | |
 | 2.4 | Embeddings | Not started | | | |
@@ -73,7 +73,7 @@ Status: Not started | In progress | Blocked | Done
 
 ### Sprint 1: Foundation (2026-12-27)
 
-**Done:** 1.1 to 1.4 are merged (PRs #5 to #8). 1.5 is awaiting review in PR #9; the sprint is complete when it merges.
+**Done:** 1.1 to 1.5 are merged (PRs #5 to #9); Sprint 1 is complete.
 
 **Carried over:** nothing.
 
@@ -84,13 +84,15 @@ Status: Not started | In progress | Blocked | Done
 - Department access is one shared query filter (`visible_to`); row-level security covers tenants only.
 - Sample policies are text files; they enter the database through upload (2.1), not through `make seed`.
 
-**Open, to decide at this review**
-- No story writes to `audit_log`. Proposed: add audit entries for admin actions to 4.1's acceptance criteria.
+**Decided at the review**
+- 4.1 records each admin action in `audit_log` (no story wrote to it before).
 
 **Open, for later stories**
 - Search (3.1) must use `visible_to` and test it.
 - Chunking (2.3) must not merge sections (one section is at least one chunk). Sections are short, so merging them would leave so few chunks that the 3.1 and 3.2 targets would pass whatever search does.
 - Nothing creates `users` rows from sign-ins yet; needed by 3.4.
+- Processing (2.2) must also pick up versions queued before it existed.
+- JSON request bodies are read before the sign-in check, so `PUT /admin/documents/{id}/departments` accepts any size from anyone; limit it in 3.5.
 - No browser sign-in yet (3.4). `/docs` and `/openapi.json` are open (settle by 5.4).
 - PostgreSQL error messages can still quote a value; log masking is 5.1.
 - The development sign-in client and sample users must never be deployed (5.6).

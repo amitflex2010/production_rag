@@ -1,13 +1,17 @@
 """Who may see and manage which documents. The tenant always comes from the principal."""
 
-from uuid import UUID
+from pathlib import PurePosixPath
+from typing import IO
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel
 from sqlalchemy import Engine
 
 from app.repositories import documents as repository
+from app.repositories.storage import FileStorage
 from app.repositories.tenant import tenant_transaction
 from app.services.auth import Principal
+from app.services.file_types import content_type_of
 
 
 class Document(BaseModel):
@@ -17,6 +21,18 @@ class Document(BaseModel):
 
 class ManagedDocument(Document):
     departments: list[str]
+
+
+class UploadedDocument(ManagedDocument):
+    status: str
+
+
+class EmptyFile(Exception):
+    pass
+
+
+class TenantNotSetUp(Exception):
+    pass
 
 
 class DocumentNotFound(Exception):
@@ -58,3 +74,51 @@ class DocumentService:
             if len(departments) != len(wanted):
                 raise UnknownDepartment
             repository.replace_departments(connection, admin.tenant_id, document_id, departments)
+
+    def upload(
+        self,
+        admin: Principal,
+        storage: FileStorage,
+        *,
+        file_name: str,
+        content: IO[bytes],
+        size: int,
+        title: str | None,
+        codes: list[str],
+    ) -> UploadedDocument:
+        if size == 0:
+            raise EmptyFile
+        content_type = content_type_of(file_name, content)
+        document_id, version_id = uuid4(), uuid4()
+        key = f"{admin.tenant_id}/{document_id}/{version_id}"
+        title = title or PurePosixPath(file_name).stem
+        wanted = set(codes)
+        try:
+            # The rows and the file succeed or fail together.
+            with tenant_transaction(self._engine, admin.tenant_id) as connection:
+                if not repository.tenant_exists(connection, admin.tenant_id):
+                    raise TenantNotSetUp
+                departments = repository.department_ids(connection, wanted)
+                if len(departments) != len(wanted):
+                    raise UnknownDepartment
+                repository.add_document(connection, admin.tenant_id, document_id, title)
+                repository.replace_departments(
+                    connection, admin.tenant_id, document_id, departments
+                )
+                storage.save(key, content)
+                repository.add_queued_version(
+                    connection,
+                    tenant_id=admin.tenant_id,
+                    document_id=document_id,
+                    version_id=version_id,
+                    storage_key=key,
+                    original_name=file_name,
+                    content_type=content_type,
+                    size_bytes=size,
+                )
+        except Exception:
+            storage.delete(key)
+            raise
+        return UploadedDocument(
+            id=document_id, title=title, departments=sorted(wanted), status="queued"
+        )

@@ -39,6 +39,7 @@ CREATE TABLE document_versions (
   tenant_id uuid NOT NULL, id uuid NOT NULL, document_id uuid NOT NULL, storage_key text NOT NULL,
   status text NOT NULL CHECK (status IN ('queued','processing','ready','failed')), error text,
   created_at timestamptz NOT NULL DEFAULT now(),
+  original_name text, content_type text, size_bytes bigint CHECK (size_bytes > 0), -- story 2.1
   PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, document_id, id),
   FOREIGN KEY (tenant_id, document_id) REFERENCES documents ON DELETE CASCADE);
 

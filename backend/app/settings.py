@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import AnyHttpUrl, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -31,6 +33,14 @@ class RolePasswords(BaseSettings):
 
     admin_password: SecretStr = Field(min_length=1)
     app_password: SecretStr = Field(min_length=1)
+
+
+class StorageSettings(BaseSettings):
+    """Where uploaded files go, from STORAGE_* variables."""
+
+    model_config = SettingsConfigDict(env_prefix="STORAGE_")
+
+    path: Path
 
 
 class AuthSettings(BaseSettings):

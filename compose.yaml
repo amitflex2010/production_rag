@@ -97,9 +97,12 @@ services:
       DB_NAME: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
       DB_USER: app_rw
       DB_PASSWORD: ${HELPDESK_APP_DB_PASSWORD:?set HELPDESK_APP_DB_PASSWORD in .env}
+      STORAGE_PATH: /data/documents
       AUTH_ISSUER: http://127.0.0.1:8080/realms/helpdesk
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
+    volumes:
+      - documents-data:/data/documents
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -121,6 +124,23 @@ services:
       timeout: 5s
       retries: 20
 
+  # Development only, run by "make upload-samples": uploads the sample policies through the API.
+  upload-samples:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: runtime
+    command: ["python", "-m", "app.upload_samples", "/srv/samples"]
+    environment:
+      API_URL: http://api:8000
+      AUTH_ISSUER: http://keycloak:8080/realms/helpdesk
+      SAMPLE_USER_PASSWORD: ${HELPDESK_SAMPLE_USER_PASSWORD:?set HELPDESK_SAMPLE_USER_PASSWORD in .env}
+    volumes:
+      - ./backend/samples:/srv/samples:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
   web:
     build:
       context: ./frontend
@@ -134,3 +154,4 @@ services:
 
 volumes:
   postgres-data:
+  documents-data:
