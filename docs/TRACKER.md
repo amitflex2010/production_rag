@@ -89,6 +89,7 @@ Status: Not started | In progress | Blocked | Done
 
 **Open, for later stories**
 - Search (3.1) must use `visible_to` and test it.
+- Chunking (2.3) must not merge sections (one section is at least one chunk). Sections are short, so merging them would leave so few chunks that the 3.1 and 3.2 targets would pass whatever search does.
 - Nothing creates `users` rows from sign-ins yet; needed by 3.4.
 - No browser sign-in yet (3.4). `/docs` and `/openapi.json` are open (settle by 5.4).
 - PostgreSQL error messages can still quote a value; log masking is 5.1.
