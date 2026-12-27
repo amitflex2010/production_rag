@@ -15,8 +15,13 @@ MAX_FILE_BYTES = 20 * 1024 * 1024
 # Room for the part headers and the other fields.
 MAX_BODY_BYTES = MAX_FILE_BYTES + 64 * 1024
 
-DepartmentCode = Annotated[str, StringConstraints(min_length=1, max_length=64)]
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# PostgreSQL text cannot hold NUL, and no name needs other control characters.
+NO_CONTROLS = r"^[^\x00-\x1f\x7f]*$"
+DepartmentCode = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=NO_CONTROLS)]
+Title = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=NO_CONTROLS),
+]
 
 
 class UploadFields(BaseModel):

@@ -91,6 +91,8 @@ Status: Not started | In progress | Blocked | Done
 - Search (3.1) must use `visible_to` and test it.
 - Chunking (2.3) must not merge sections (one section is at least one chunk). Sections are short, so merging them would leave so few chunks that the 3.1 and 3.2 targets would pass whatever search does.
 - Nothing creates `users` rows from sign-ins yet; needed by 3.4.
+- Processing (2.2) must also pick up versions queued before it existed.
+- JSON request bodies are read before the sign-in check, so `PUT /admin/documents/{id}/departments` accepts any size from anyone; limit it in 3.5.
 - No browser sign-in yet (3.4). `/docs` and `/openapi.json` are open (settle by 5.4).
 - PostgreSQL error messages can still quote a value; log masking is 5.1.
 - The development sign-in client and sample users must never be deployed (5.6).

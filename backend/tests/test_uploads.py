@@ -6,7 +6,7 @@ import io
 import zipfile
 from collections.abc import Iterator, MutableMapping
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 from uuid import UUID
 
 import pytest
@@ -19,6 +19,7 @@ from app.api.auth import get_verifier
 from app.api.documents import get_storage
 from app.api.upload_form import safe_name
 from app.main import app
+from app.repositories import documents as repository
 from app.repositories.database import database_url, get_engine
 from app.repositories.storage import LocalStorage
 from app.services.auth import TokenVerifier
@@ -288,7 +289,14 @@ def test_a_tenant_that_is_not_set_up_is_told_so(
 
 @pytest.mark.parametrize(
     "fields",
-    [{"title": "x" * 201}, {"title": "  "}, {"departments": ["x" * 65]}, {"surprise": "1"}],
+    [
+        {"title": "x" * 201},
+        {"title": "  "},
+        {"title": "a\x00b"},
+        {"departments": ["x" * 65]},
+        {"departments": ["a\x00b"]},
+        {"surprise": "1"},
+    ],
 )
 def test_bad_form_fields_are_rejected(
     client: TestClient, world: World, files: Path, fields: dict[str, Any]
@@ -309,3 +317,48 @@ def test_storage_refuses_keys_that_leave_its_folder(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         storage.save("../outside", io.BytesIO(b"x"))
     assert not (tmp_path / "outside").exists()
+
+
+def nothing_was_kept(engine: Engine, files: Path, documents_before: int) -> None:
+    assert (stored(files), versions(engine)) == ([], [])
+    with engine.connect() as connection:
+        count = connection.execute(text("SELECT count(*) FROM documents")).scalar_one()
+    assert count == documents_before
+
+
+def document_count(world: World) -> int:
+    return len(world.documents)
+
+
+def test_a_database_failure_after_the_file_is_saved_removes_it(
+    client: TestClient,
+    world: World,
+    admin_db: Engine,
+    files: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(*args: Any, **kwargs: Any) -> None:
+        assert stored(files), "the file is saved before this step"
+        raise RuntimeError("database failed")
+
+    monkeypatch.setattr(repository, "add_queued_version", fail)
+
+    with pytest.raises(RuntimeError, match="database failed"):
+        upload(client, "a.txt", b"text")
+
+    nothing_was_kept(admin_db, files, document_count(world))
+
+
+def test_a_storage_failure_leaves_no_rows(
+    client: TestClient, world: World, admin_db: Engine, files: Path
+) -> None:
+    class FullDisk(LocalStorage):
+        def save(self, key: str, content: IO[bytes]) -> None:
+            raise OSError("disk full")
+
+    app.dependency_overrides[get_storage] = lambda: FullDisk(files)
+
+    with pytest.raises(OSError, match="disk full"):
+        upload(client, "a.txt", b"text")
+
+    nothing_was_kept(admin_db, files, document_count(world))
