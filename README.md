@@ -35,8 +35,9 @@ Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.use
 
 Uploads accept PDF, Word (`.docx`, no macros) and text (`.txt`, `.md`) up to 20 MB. Files are kept on the
 `documents-data` volume and marked `queued`. The `worker` service processes them; `GET /admin/documents`
-shows `status` and, after 4 failed attempts, the reason. For now processing only checks the stored file:
-`ready` does not yet mean searchable (stories 2.3 and 2.4).
+shows `status` and the reason for a failure. Processing extracts the text and cuts it into chunks, keeping
+the heading (and, for PDFs, the page). A file with no text, a password or damage fails at once; other errors
+are tried 4 times. Scanned PDFs are not supported. `ready` does not yet mean searchable (story 2.4).
 
 The worker also looks for waiting versions every minute, so a restart of Redis loses nothing. A version
 whose worker died is taken up again after 10 minutes.
