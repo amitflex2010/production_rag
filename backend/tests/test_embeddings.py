@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from dramatiq.middleware import TimeLimitExceeded
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, text
 
@@ -326,3 +327,27 @@ def test_the_migration_queues_files_without_vectors_again(
         assert state(engine, done)[::2] == ("ready", 3)
     finally:
         engine.dispose()
+
+
+def test_running_out_of_time_while_embedding_never_fails_a_file(
+    admin_db: Engine, storage: LocalStorage
+) -> None:
+    version_id = add_version(admin_db, storage, b"text")
+    slow = FakeEmbedder()
+    slow.failure, slow.fail_from = TimeLimitExceeded(), 1
+
+    for _ in range(MAX_ATTEMPTS + 2):
+        run(storage, version_id, slow)
+
+    reason = "Waiting for OpenAI: it took too long"
+    assert state(admin_db, version_id) == ("queued", reason, 0)
+
+
+def test_widely_spaced_words_do_not_multiply_into_near_copies() -> None:
+    words = [f"w{n}" for n in range(1000)]
+    text_ = (" " * 200).join(words)
+
+    chunks = chunk([Section(None, [(None, text_)])])
+
+    assert sum(len(c.content) for c in chunks) <= 2.5 * len(text_)
+    assert {word for c in chunks for word in c.content.split()} == set(words)

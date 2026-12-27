@@ -67,7 +67,11 @@ def _embed(
         rows = repository.unembedded(connection, version_id)
     hashes = iter([row["content_hash"] for row in rows])
     for batch in batches([embedding_text(row["heading"], row["content"]) for row in rows]):
-        vectors = embedder.embed(batch)
+        try:
+            vectors = embedder.embed(batch)
+        except TimeLimitExceeded:
+            # A slow service is not the file's fault, and the finished batches are saved.
+            raise EmbeddingUnavailable("Waiting for OpenAI: it took too long") from None
         with tenant_transaction(engine, tenant_id) as connection:
             if not repository.renew(connection, version_id, attempt):
                 return False

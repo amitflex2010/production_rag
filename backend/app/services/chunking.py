@@ -49,5 +49,6 @@ def chunk(sections: list[Section]) -> list[Chunk]:
             chunks.append(Chunk(len(chunks), heading, page, content, digest))
             if last == len(words):
                 break
-            first = max(last - OVERLAP_WORDS, first + 1)
+            # At least half a chunk further on, or long gaps would repeat nearly every word.
+            first = max(last - OVERLAP_WORDS, first + (last - first + 1) // 2)
     return chunks

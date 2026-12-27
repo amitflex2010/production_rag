@@ -73,7 +73,7 @@ class FakeEmbedder:
         self.model = model
         self.calls: list[list[str]] = []
         self.fail_from: int | None = None
-        self.failure: Exception | None = None
+        self.failure: BaseException | None = None
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         self.calls.append(list(texts))
