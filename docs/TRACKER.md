@@ -90,6 +90,7 @@ Status: Not started | In progress | Blocked | Done
 **Open, for later stories**
 - Search (3.1) must use `visible_to` and test it.
 - The `search` column covers chunk text only, not headings (3.1).
+- Word parsing skips unaccepted tracked insertions and content controls (checked); text boxes and footnotes are probably skipped too (not checked). PDF headings are a best guess.
 - Nothing creates `users` rows from sign-ins yet; needed by 3.4.
 - `ready` only means the file was checked. 2.4 must queue `ready` versions with unembedded chunks again, with `attempts` reset to 0.
 - The worker queues every version waiting over a minute again, each minute. Once jobs take seconds (2.4), limit the duplicates.

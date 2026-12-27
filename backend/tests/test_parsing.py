@@ -202,3 +202,31 @@ def test_the_parser_process_gets_no_secrets(monkeypatch: pytest.MonkeyPatch) -> 
     read_sections("text/plain", b"text")
 
     assert seen and "DB_PASSWORD" not in seen
+
+
+def test_a_bold_line_with_nothing_under_it_is_not_lost() -> None:
+    text = "Ask your manager and the HR team before you book anything at all."
+    data = pdf(
+        [
+            ("Leave", 14, False),
+            body(text),
+            ("Never travel without approval", 10, True),
+            ("Sickness", 14, False),
+            body(text),
+            ("Questions: call 4400", 10, True),
+        ]
+    )
+
+    found = summary(chunks_of(PDF, data))
+
+    assert found == [
+        ("Leave", 1, f"{text} Never travel without approval"),
+        ("Sickness", 1, f"{text} Questions: call 4400"),
+    ]
+
+
+def test_text_without_spaces_is_still_split() -> None:
+    found = chunks_of("text/plain", ("x" * 20_000).encode())
+
+    assert len(found) > 1
+    assert max(len(c.content) for c in found) <= MAX_WORDS * 20

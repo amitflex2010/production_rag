@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 from app.services.parsing import Section
 
-# About 500 tokens.
+# About 500 tokens. A run of more than 20 characters counts as several words, so text that
+# extracts without spaces is still split.
 MAX_WORDS = 350
 OVERLAP_WORDS = 40
 
@@ -30,7 +31,7 @@ def chunk(sections: list[Section]) -> list[Chunk]:
         for _, part in section.parts:
             starts.append(len(text))
             text += part + "\n"
-        words = [match.span() for match in re.finditer(r"\S+", text)]
+        words = [match.span() for match in re.finditer(r"\S{1,20}", text)]
         first = 0
         while first < len(words):
             last = min(first + MAX_WORDS, len(words))

@@ -144,25 +144,38 @@ def _parse_pdf(content: bytes, builder: _Builder) -> None:
         sizes[line.size] += len(line.text)
     body = sizes.most_common(1)[0][0]
 
+    def is_bigger(line: _Line) -> bool:
+        return line.size >= body * 1.15
+
     def is_heading(line: _Line) -> bool:
         # A best guess: PDFs do not mark headings.
         if len(line.text) > 150:
             return False
-        bigger = line.size >= body * 1.15
-        return bigger or (line.bold and line.size >= body and not line.text.endswith("."))
+        bold = line.bold and line.size >= body and not line.text.endswith(".")
+        return is_bigger(line) or bold
 
     heading: list[_Line] = []
+
+    def end_heading(has_text: bool) -> None:
+        if not heading:
+            return
+        if has_text or is_bigger(heading[0]):
+            builder.heading(" ".join(part.text for part in heading))
+        else:
+            # Only bold, with nothing under it: more likely a sentence than a heading.
+            for part in heading:
+                builder.line(part.text, part.page)
+        heading.clear()
+
     for line in lines:
         if is_heading(line):
             if heading and (heading[-1].size, heading[-1].page) != (line.size, line.page):
-                builder.heading(" ".join(part.text for part in heading))
-                heading = []
+                end_heading(has_text=False)
             heading.append(line)
             continue
-        if heading:
-            builder.heading(" ".join(part.text for part in heading))
-            heading = []
+        end_heading(has_text=True)
         builder.line(line.text, line.page)
+    end_heading(has_text=False)
 
 
 _PARSERS = {
