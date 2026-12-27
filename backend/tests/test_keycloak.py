@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -13,9 +14,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 from app.api.auth import get_verifier
+from app.api.documents import get_storage
 from app.main import app
 from app.repositories.database import database_url, get_engine
-from tests.samples import load
+from app.repositories.setup import ensure_tenant
+from app.repositories.storage import LocalStorage
+from app.upload_samples import upload_samples
+from tests.samples import SAMPLES, load
 from tests.seed import seed_documents
 
 REALM_URL = os.environ["AUTH_ISSUER"]
@@ -151,3 +156,41 @@ def test_every_sample_asker_signs_in_as_the_samples_describe(
         tenants[user["tenant"]],
         user["departments"],
     )
+
+
+def test_sample_policies_upload_once_through_the_api(
+    client: TestClient, config: Config, tmp_path: Path
+) -> None:
+    command.upgrade(config, "head")
+    seed_tenants()
+    app.dependency_overrides[get_storage] = lambda: LocalStorage(tmp_path)
+
+    def send(method: str, path: str, bearer: str, body: bytes, content_type: str) -> Any:
+        headers = {"Authorization": f"Bearer {bearer}", "Content-Type": content_type}
+        response = client.request(method, path, content=body, headers=headers)
+        assert response.status_code in (200, 201), response.text
+        return response.json()
+
+    def bearer(username: str) -> str:
+        return str(tokens(username)["access_token"])
+
+    try:
+        assert upload_samples(SAMPLES, bearer, send) == 24
+        assert upload_samples(SAMPLES, bearer, send) == 0
+        headers = {"Authorization": f"Bearer {bearer('hr.user@tenant-b.example')}"}
+        titles = {d["title"] for d in client.get("/documents", headers=headers).json()}
+    finally:
+        app.dependency_overrides.clear()
+        get_engine().dispose()
+        get_engine.cache_clear()
+
+    assert len(titles) == 6
+    assert all(title.endswith("Quillstone Labs") for title in titles)
+
+
+def seed_tenants() -> None:
+    engine = create_engine(database_url())
+    with engine.begin() as connection:
+        for tenant in load("tenants.json")["tenants"]:
+            ensure_tenant(connection, UUID(tenant["id"]), tenant["name"], tenant["departments"])
+    engine.dispose()

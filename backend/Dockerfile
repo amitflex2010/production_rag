@@ -28,6 +28,8 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
 RUN useradd --system --no-create-home appuser
+# A new volume mounted here takes this owner, so the API can write to it.
+RUN mkdir -p /data/documents && chown appuser /data/documents
 USER appuser
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

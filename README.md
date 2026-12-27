@@ -31,14 +31,19 @@ Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.use
 | `GET /documents`, `GET /documents/{id}` | any signed-in user | documents of their own departments only |
 | `GET /admin/documents` | admin | all of the tenant's documents |
 | `PUT /admin/documents/{id}/departments` | admin | assign departments |
+| `POST /admin/documents` | admin | upload a file (form fields `file`, `title`, `departments`) |
+
+Uploads accept PDF, Word (`.docx`, no macros) and text (`.txt`, `.md`) up to 20 MB. Files are kept on the
+`documents-data` volume and marked `queued`; processing them is story 2.2.
 
 ## Sample data
 
 `backend/samples/` holds invented HR and IT policies for two companies, and 50 test questions with their
 expected answers and sources (`questions.json`). `make seed` loads the two tenants and their departments
-into the running stack; it is safe to repeat. The policies are not loaded: that needs upload (story 2.1).
+into the running stack. `make upload-samples` does that and then uploads the 24 policies through the API
+with their departments. Both are safe to repeat.
 
-Stop with `docker compose down` (add `-v` to delete the database).
+Stop with `docker compose down` (add `-v` to delete the database and uploaded files).
 Keycloak has no volume, so `down` also discards its data. The sample realm is loaded again on a fresh start; changes made in the Keycloak admin console are lost.
 
 ## After cloning

@@ -94,3 +94,44 @@ def replace_departments(
             ),
             {"tenant": tenant_id, "document": document_id, "department": department},
         )
+
+
+def tenant_exists(connection: Connection, tenant_id: UUID) -> bool:
+    query = text("SELECT 1 FROM tenants WHERE id = :id")
+    return connection.execute(query, {"id": tenant_id}).first() is not None
+
+
+def add_document(connection: Connection, tenant_id: UUID, document_id: UUID, title: str) -> None:
+    connection.execute(
+        text("INSERT INTO documents (tenant_id, id, title) VALUES (:tenant, :id, :title)"),
+        {"tenant": tenant_id, "id": document_id, "title": title},
+    )
+
+
+def add_queued_version(
+    connection: Connection,
+    *,
+    tenant_id: UUID,
+    document_id: UUID,
+    version_id: UUID,
+    storage_key: str,
+    original_name: str,
+    content_type: str,
+    size_bytes: int,
+) -> None:
+    connection.execute(
+        text(
+            "INSERT INTO document_versions (tenant_id, id, document_id, storage_key, status, "
+            "original_name, content_type, size_bytes) VALUES (:tenant_id, :version_id, "
+            ":document_id, :storage_key, 'queued', :original_name, :content_type, :size_bytes)"
+        ),
+        {
+            "tenant_id": tenant_id,
+            "version_id": version_id,
+            "document_id": document_id,
+            "storage_key": storage_key,
+            "original_name": original_name,
+            "content_type": content_type,
+            "size_bytes": size_bytes,
+        },
+    )
