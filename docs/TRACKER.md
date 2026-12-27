@@ -13,7 +13,7 @@ Status: Not started | In progress | Blocked | Done
 | 1.2 | Row-level security and database roles | Done | 2026-12-26 | 54bed0d | Merged by PR #6 (31d27fe). app_rw cannot read, change or insert another tenant's rows; queries without context fail; upgrade from a 1.1 database works; 74 backend tests pass. |
 | 1.3 | Sign-in with Keycloak | Done | 2026-12-26 | ffd7432, 10f39bc | Merged by PR #7 (0cc23ab). Bad or missing tokens get 401; tenant and departments come from the token; verified against a real Keycloak; 110 backend tests pass. |
 | 1.4 | Roles and department permissions | Done | 2026-12-26 | ccc9d4d, 4131e19 | Merged by PR #8 (20ce11e). Users see only their departments' documents; non-admins get 403; the API connects as app_rw with the token's tenant; 134 backend tests pass. |
-| 1.5 | Sample policies and 50 test questions | Not started | | | |
+| 1.5 | Sample policies and 50 test questions | In progress | 2026-12-27 | | On branch story/1.5, awaiting review. Two invented companies with HR and IT policies; 50 questions with expected answers and sources; make seed loads tenants and departments; 200 backend tests pass. |
 | 2.1 | Document upload | Not started | | | |
 | 2.2 | Background processing | Not started | | | |
 | 2.3 | Parsing and chunking | Not started | | | |
@@ -70,3 +70,30 @@ Status: Not started | In progress | Blocked | Done
 7. Missing storage: add the question-to-answer link in 1.1; add the rest (resolved questions, quotas, embedding cost, upload details) in the stories that need it.
 8. Streaming (3.4): check citations before showing the answer, then stream it to the screen.
 9. Reranker speed (5.3): measure it in 3.2, before the load test depends on it.
+
+### Sprint 1: Foundation (2026-12-27)
+
+**Done:** 1.1 to 1.4 are merged (PRs #5 to #8). 1.5 is awaiting review; the sprint is complete when it merges.
+
+**Carried over:** nothing.
+
+**Test results:** 200 backend and 1 frontend test pass; `make check` and `make security` pass. A real Keycloak sign-in reaches only that user's tenant and departments. `make seed` was run twice on an empty stack.
+
+**Decisions made**
+- The API connects as `app_rw` and takes the tenant only from the verified token.
+- Department access is one shared query filter (`visible_to`); row-level security covers tenants only.
+- Sample policies are text files; they enter the database through upload (2.1), not through `make seed`.
+
+**Open, to decide at this review**
+- No story writes to `audit_log`. Proposed: add audit entries for admin actions to 4.1's acceptance criteria.
+
+**Open, for later stories**
+- Search (3.1) must use `visible_to` and test it.
+- Nothing creates `users` rows from sign-ins yet; needed by 3.4.
+- No browser sign-in yet (3.4). `/docs` and `/openapi.json` are open (settle by 5.4).
+- PostgreSQL error messages can still quote a value; log masking is 5.1.
+- The development sign-in client and sample users must never be deployed (5.6).
+- Unfixed image findings are unchanged since Sprint 0: API 53, Postgres 86 (1 critical), Keycloak 1.
+- `main` has no branch protection.
+
+**Threat model review:** no new threats or changes proposed. T1 to T3 are tested; T11 is tested at the query only until 3.4.

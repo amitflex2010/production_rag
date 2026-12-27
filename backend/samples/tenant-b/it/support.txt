@@ -1,0 +1,22 @@
+# IT support and incidents - Quillstone Labs
+
+## Contacting the service desk
+Raise requests in the support portal or call extension 7100. The desk is staffed from 07:30 to 19:00 on working days, with on-call cover for serious outages.
+
+## Response times
+Urgent problems that stop you working get a first response within one hour. Normal requests are answered within two working days of being logged.
+
+## Reporting a security incident
+Report anything that may expose data or systems to the security team immediately, even if you are not certain. Do not investigate yourself or delete anything, as it is needed as evidence.
+
+## Planned maintenance
+Maintenance that interrupts services happens on Thursday evenings and is announced at least three days beforehand on the status page and in the team chat.
+
+## Backups
+Files in the company drive are backed up and can be restored for 35 days. Files kept only on your laptop are not backed up and cannot be recovered if the disk fails.
+
+## Meeting room equipment
+If a meeting room screen or camera fails, scan the code on the wall to log it. For important client meetings, ask the desk to test the room two hours beforehand.
+
+## Training
+IT runs a short drop-in session on the last Friday of each month for questions about everyday tools. No booking is needed and remote colleagues can join online.

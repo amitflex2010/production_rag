@@ -1,0 +1,22 @@
+# Email and data handling - Quillstone Labs
+
+## Data classes
+Information is labelled public, internal, confidential or restricted. Apply the label when you create a document; when unsure, treat it as confidential until its owner decides otherwise.
+
+## Sharing files
+Share documents with a link from the company drive rather than as attachments. Links for people outside the company expire after 14 days and can be renewed if needed.
+
+## External drives
+USB sticks and external disks are allowed only if they are company-issued and encrypted. Never plug in a device that you have found.
+
+## Email retention
+Email is kept for two years and then deleted automatically. Records that must be kept longer belong in the records system, not in your mailbox or a personal folder.
+
+## Mailbox size
+Each mailbox can hold 30 gigabytes. You receive a warning at ninety percent, and large files should be moved to the company drive before the limit stops new messages arriving.
+
+## Phishing
+Forward suspicious messages with the report button in your mail program. If you have already clicked a link or typed a password, call the service desk at once; you will not be blamed.
+
+## Clear desk
+Do not leave printed confidential material on desks overnight. Use the locked bins for shredding and collect printouts straight away, because unclaimed jobs are deleted after two hours.

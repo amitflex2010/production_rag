@@ -15,6 +15,7 @@ from sqlalchemy import create_engine
 from app.api.auth import get_verifier
 from app.main import app
 from app.repositories.database import database_url, get_engine
+from tests.samples import load
 from tests.seed import seed_documents
 
 REALM_URL = os.environ["AUTH_ISSUER"]
@@ -136,3 +137,17 @@ def test_signing_in_reaches_only_that_users_documents(
     )
 
     assert {document["title"] for document in response.json()} == expected
+
+
+@pytest.mark.parametrize("user", load("tenants.json")["users"], ids=lambda u: u["username"])
+def test_every_sample_asker_signs_in_as_the_samples_describe(
+    client: TestClient, user: dict[str, Any]
+) -> None:
+    tenants = {t["folder"]: t["id"] for t in load("tenants.json")["tenants"]}
+
+    body = me(client, tokens(user["username"])["access_token"]).json()
+
+    assert (body["tenant_id"], body["departments"]) == (
+        tenants[user["tenant"]],
+        user["departments"],
+    )

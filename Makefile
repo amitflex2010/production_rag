@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images hooks security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-keycloak
+.PHONY: check lint typecheck test images hooks seed security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -41,6 +41,10 @@ define scan
 $(TRIVY) $(TRIVY_FLAGS) --exit-code 0 $(1)
 $(TRIVY) $(TRIVY_FLAGS) --ignore-unfixed --exit-code 1 $(1)
 endef
+
+# Development only: loads the sample tenants and departments into the running stack.
+seed:
+	docker compose run --build --rm -v "$(CURDIR)/backend/samples:/srv/samples:ro" migrate python -m app.seed samples/tenants.json
 
 # Run once after cloning.
 hooks:
