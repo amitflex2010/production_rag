@@ -15,7 +15,7 @@ Status: Not started | In progress | Blocked | Done
 | 1.4 | Roles and department permissions | Done | 2026-12-26 | ccc9d4d, 4131e19 | Merged by PR #8 (20ce11e). Users see only their departments' documents; non-admins get 403; the API connects as app_rw with the token's tenant; 134 backend tests pass. |
 | 1.5 | Sample policies and 50 test questions | Done | 2026-12-27 | db2f78e | Merged by PR #9 (24788b8). Two invented companies with HR and IT policies; 50 questions with expected answers and sources; make seed loads tenants and departments; 200 backend tests pass. |
 | 2.1 | Document upload | Done | 2026-12-27 | 6ea3dc2, 34212e3 | Merged by PR #10 (ad25e61). Admins upload PDF, Word and text up to 20 MB; sign-in is checked before the file is read; files on a volume, versions queued until 2.2; make upload-samples loads the 24 policies; 242 backend tests pass. |
-| 2.2 | Background processing | In progress | 2026-12-27 | c6171c0, 9eca8d5 | On branch story/2.2, awaiting review. A worker processes uploads; 4 attempts, then failed with a safe reason; waiting and stalled versions are queued again; ready means the file was checked, not searchable; 265 backend tests pass. |
+| 2.2 | Background processing | In progress | 2026-12-27 | c6171c0, 9eca8d5 | On branch story/2.2, awaiting review in PR #11. A worker processes uploads; 4 attempts, then failed with a safe reason; waiting and stalled versions are queued again; ready means the file was checked, not searchable; 265 backend tests pass. |
 | 2.3 | Parsing and chunking | Not started | | | |
 | 2.4 | Embeddings | Not started | | | |
 | 2.5 | Versions and deletion | Not started | | | |
