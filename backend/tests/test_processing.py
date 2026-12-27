@@ -26,6 +26,7 @@ from app.repositories.queue import DramatiqQueue
 from app.repositories.storage import LocalStorage
 from app.services.auth import TokenVerifier
 from app.services.processing import MAX_ATTEMPTS, ProcessingFailed, process, requeue_pending
+from tests.openai_fake import FakeEmbedder, FakeOpenAI, fake_openai
 from tests.seed import World, seed_documents
 from tests.tokens import AUDIENCE, ISSUER, OTHER_TENANT, TENANT, StaticKeys, token
 
@@ -39,6 +40,9 @@ class RecordingQueue:
 
     def enqueue(self, tenant_id: UUID, version_id: UUID) -> None:
         self.jobs.append((tenant_id, version_id))
+
+    def waiting(self) -> int:
+        return 0
 
 
 @pytest.fixture
@@ -103,7 +107,7 @@ def listed(client: TestClient, document: str, tenant: str = TENANT) -> Any:
 
 
 def run(storage: LocalStorage, job: tuple[UUID, UUID]) -> None:
-    process(get_engine(), storage, *job, stale_seconds=600)
+    process(get_engine(), storage, FakeEmbedder(), *job, stale_seconds=600)
 
 
 def test_upload_queues_a_job_and_does_not_process(
@@ -128,7 +132,7 @@ def test_upload_still_succeeds_quickly_when_redis_is_down(
     assert version(admin_db)["status"] == "queued"
 
 
-def test_a_processed_file_is_ready_but_not_yet_current(
+def test_a_processed_file_is_ready_and_current(
     client: TestClient,
     world: World,
     admin_db: Engine,
@@ -146,7 +150,7 @@ def test_a_processed_file_is_ready_but_not_yet_current(
         current = connection.execute(
             text("SELECT current_version_id FROM documents WHERE id = :id"), {"id": document}
         ).scalar_one()
-    assert current is None
+    assert current == version(admin_db)["id"]
 
 
 def test_a_job_that_keeps_failing_ends_failed_with_a_safe_reason(
@@ -185,7 +189,7 @@ def test_an_unexpected_error_is_not_shown_to_anyone(
     upload(client)
     change(admin_db, f"attempts = {MAX_ATTEMPTS - 1}")
 
-    process(get_engine(), Broken(Path("unused")), *queue.jobs[0], stale_seconds=600)
+    process(get_engine(), Broken(Path("unused")), FakeEmbedder(), *queue.jobs[0], stale_seconds=600)
 
     assert version(admin_db)["error"] == "Processing failed"
 
@@ -206,10 +210,10 @@ def test_a_timeout_counts_as_a_failed_attempt(
 
     for _ in range(MAX_ATTEMPTS - 1):
         with pytest.raises(ProcessingFailed):
-            process(get_engine(), slow, *queue.jobs[0], stale_seconds=600)
+            process(get_engine(), slow, FakeEmbedder(), *queue.jobs[0], stale_seconds=600)
         row = version(admin_db)
         assert (row["status"], row["error"]) == ("queued", "Processing took too long")
-    process(get_engine(), slow, *queue.jobs[0], stale_seconds=600)
+    process(get_engine(), slow, FakeEmbedder(), *queue.jobs[0], stale_seconds=600)
 
     assert version(admin_db)["status"] == "failed"
 
@@ -367,13 +371,23 @@ def wait_for(condition: Callable[[], bool], process_: subprocess.Popen[bytes]) -
 
 
 @pytest.fixture
-def start_worker(tmp_path: Path) -> Iterator[Callable[[], subprocess.Popen[bytes]]]:
+def openai_server() -> Iterator[FakeOpenAI]:
+    with fake_openai() as server:
+        yield server
+
+
+@pytest.fixture
+def start_worker(
+    tmp_path: Path, openai_server: FakeOpenAI
+) -> Iterator[Callable[[], subprocess.Popen[bytes]]]:
     redis.Redis.from_url(QUEUE_URL).flushall()
     started: list[subprocess.Popen[bytes]] = []
 
     def start() -> subprocess.Popen[bytes]:
         environment = os.environ | {
             "STORAGE_PATH": str(tmp_path / "files"),
+            "EMBEDDING_API_KEY": "test-key-not-real",
+            "EMBEDDING_BASE_URL": openai_server.url,
             "WORKER_RETRY_MIN_MS": "50",
             "WORKER_RETRY_MAX_MS": "200",
             "WORKER_QUEUED_SECONDS": "3",
@@ -432,3 +446,32 @@ def test_a_real_worker_finds_a_file_that_has_no_job(
     worker = start_worker()
 
     wait_for(lambda: version(admin_db)["status"] == "ready", worker)
+
+
+def test_a_real_worker_waits_for_openai_and_then_finishes(
+    client: TestClient,
+    world: World,
+    admin_db: Engine,
+    openai_server: FakeOpenAI,
+    start_worker: Callable[[], subprocess.Popen[bytes]],
+) -> None:
+    openai_server.status = 401
+    upload(client)
+    worker = start_worker()
+    wait_for(lambda: version(admin_db)["error"] is not None, worker)
+    assert version(admin_db)["status"] in ("queued", "processing")
+
+    openai_server.status = 200
+
+    wait_for(lambda: version(admin_db)["status"] == "ready", worker)
+
+
+def test_the_queue_knows_how_many_jobs_still_wait() -> None:
+    redis.Redis.from_url(QUEUE_URL).flushall()
+    queue = DramatiqQueue(QUEUE_URL)
+    assert queue.waiting() == 0
+
+    queue.enqueue(UUID(TENANT), UUID(OTHER_TENANT))
+
+    assert queue.waiting() == 1
+    redis.Redis.from_url(QUEUE_URL).flushall()

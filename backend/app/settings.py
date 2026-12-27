@@ -65,6 +65,18 @@ class WorkerSettings(BaseSettings):
     sweep_seconds: int = Field(default=60, ge=1)
 
 
+class EmbeddingSettings(BaseSettings):
+    """The embedding model, from EMBEDDING_* variables. Only the worker reads these."""
+
+    model_config = SettingsConfigDict(env_prefix="EMBEDDING_")
+
+    api_key: SecretStr | None = None
+    model: str = "text-embedding-3-small"
+    base_url: AnyHttpUrl = AnyHttpUrl("https://api.openai.com/v1")
+    timeout_seconds: float = Field(default=30, gt=0)
+    retries: int = Field(default=2, ge=0, le=5)
+
+
 class AuthSettings(BaseSettings):
     """How to check tokens, from AUTH_* variables."""
 

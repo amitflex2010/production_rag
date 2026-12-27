@@ -11,6 +11,9 @@ from app.services.parsing import Section
 # extracts without spaces is still split.
 MAX_WORDS = 350
 OVERLAP_WORDS = 40
+# Bytes, so that heading and content stay under the embedding model's 8,192 tokens in any script.
+MAX_BYTES = 6500
+MAX_HEADING = 200
 
 
 @dataclass(frozen=True)
@@ -32,15 +35,19 @@ def chunk(sections: list[Section]) -> list[Chunk]:
             starts.append(len(text))
             text += part + "\n"
         words = [match.span() for match in re.finditer(r"\S{1,20}", text)]
+        heading = section.heading[:MAX_HEADING] if section.heading else section.heading
         first = 0
         while first < len(words):
             last = min(first + MAX_WORDS, len(words))
-            begin, end = words[first][0], words[last - 1][1]
+            begin = words[first][0]
+            while last > first + 1 and len(text[begin : words[last - 1][1]].encode()) > MAX_BYTES:
+                last -= 1
+            end = words[last - 1][1]
             content = text[begin:end]
-            digest = hashlib.sha256(f"{section.heading or ''}\n{content}".encode()).hexdigest()
+            digest = hashlib.sha256(f"{heading or ''}\n{content}".encode()).hexdigest()
             page = section.parts[bisect_right(starts, begin) - 1][0]
-            chunks.append(Chunk(len(chunks), section.heading, page, content, digest))
+            chunks.append(Chunk(len(chunks), heading, page, content, digest))
             if last == len(words):
                 break
-            first = last - OVERLAP_WORDS
+            first = max(last - OVERLAP_WORDS, first + 1)
     return chunks
