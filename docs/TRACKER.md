@@ -18,7 +18,7 @@ Status: Not started | In progress | Blocked | Done
 | 2.2 | Background processing | Done | 2026-12-27 | c6171c0, 9eca8d5 | Merged by PR #11 (9cf7d5a). A worker processes uploads; 4 attempts, then failed with a safe reason; waiting and stalled versions are queued again; ready means the file was checked, not searchable; 265 backend tests pass. |
 | 2.3 | Parsing and chunking | Done | 2026-12-27 | e00ea11, 1a9699f | Merged by PR #12 (ac86a03). PDF, Word and text are parsed in a limited process and cut into chunks with heading and page; unreadable files fail at once; existing files are processed again; 320 backend tests pass. |
 | 2.4 | Embeddings | Done | 2026-12-27 | c3ee200, 8743e6b | Merged by PR #13 (58ba67b). Each chunk is embedded with text-embedding-3-small; vectors are reused within a tenant; ready now means embedded and current; OpenAI problems leave files waiting instead of failing them; 352 backend tests pass; checked once against OpenAI: 174 vectors for the 24 policies, nothing sent again on reprocessing. |
-| 2.5 | Versions and deletion | Not started | | | |
+| 2.5 | Versions and deletion | In progress | 2026-12-27 | | On branch story/2.5, awaiting review. New versions switch in one step when ready; deletion is permanent; the worker removes deleted and replaced versions; 369 backend tests pass. |
 | 3.1 | Hybrid search | Not started | | | |
 | 3.2 | Reranking | Not started | | | |
 | 3.3 | Cited answers and refusal | Not started | | | |
@@ -94,8 +94,10 @@ Status: Not started | In progress | Blocked | Done
 - Nothing creates `users` rows from sign-ins yet; needed by 3.4.
 - While OpenAI is unavailable every waiting file is parsed again each minute, and nothing alerts anyone (5.1).
 - A failed or waiting version keeps its chunks; search must read current versions only (3.1).
-- Making a version current is unconditional: once a document can have several, an older one that waited for OpenAI must not replace a newer one (2.5).
-- A waiting version of a deleted document would still be sent to OpenAI (2.5).
+- Deleting and replacing documents must be in the audit log (4.1).
+- A batch already on its way to OpenAI when a document is deleted cannot be recalled.
+- A version whose file can never be deleted is retried each minute with only a log warning (5.1).
+- Empty folders stay on the documents volume after removal.
 - Embedding cost is not recorded yet (5.1).
 - JSON request bodies are read before the sign-in check, so `PUT /admin/documents/{id}/departments` accepts any size from anyone; limit it in 3.5.
 - No browser sign-in yet (3.4). `/docs` and `/openapi.json` are open (settle by 5.4).
@@ -105,3 +107,22 @@ Status: Not started | In progress | Blocked | Done
 - `main` has no branch protection.
 
 **Threat model review:** no new threats or changes proposed. T1 to T3 are tested; T11 is tested at the query only until 3.4.
+
+### Sprint 2: Ingestion (2026-12-27)
+
+**Done:** 2.1 to 2.4 are merged (PRs #10 to #13). 2.5 is built and awaits review; the sprint is complete when it merges.
+
+**Carried over:** nothing.
+
+**Test results:** 369 backend and 1 frontend test pass; `make check` passes.
+
+**Decisions made**
+- A problem with OpenAI leaves files waiting; only a problem with the file fails it.
+- Embeddings are reused only within a tenant.
+- Deletion is permanent, and replaced versions are removed: no history or rollback.
+- `pending_versions` also returns removable versions (data model and ADR 0005 updated).
+
+**Threat model review:** no new threats or changes proposed. T1, T3, T4 and T10 are tested; T2 and T11 are
+tested at the query only until search and conversations exist (3.1, 3.4). T7 matters now that every upload
+is sent to OpenAI: sample data only until the release checklist (5.6).
+

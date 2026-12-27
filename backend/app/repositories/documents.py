@@ -59,6 +59,7 @@ def list_all(connection: Connection) -> list[RowMapping]:
     """For administrators: every document of the tenant, with its department codes."""
     query = text(
         "SELECT d.id, d.title, "
+        "d.current_version_id IS NOT NULL AS in_use, "
         "coalesce(array_agg(p.code ORDER BY p.code) FILTER (WHERE p.code IS NOT NULL), "
         "'{}') AS departments, "
         "(SELECT v.status FROM document_versions v WHERE v.tenant_id = d.tenant_id "
@@ -77,6 +78,22 @@ def list_all(connection: Connection) -> list[RowMapping]:
 def lock_existing(connection: Connection, document_id: UUID) -> bool:
     query = text("SELECT 1 FROM documents WHERE id = :id AND deleted_at IS NULL FOR UPDATE")
     return connection.execute(query, {"id": document_id}).first() is not None
+
+
+def mark_deleted(connection: Connection, document_id: UUID) -> bool:
+    """Gone for every reader at once. The worker removes the files and text afterwards."""
+    result = connection.execute(
+        text(
+            "UPDATE documents SET deleted_at = now(), current_version_id = NULL "
+            "WHERE id = :id AND deleted_at IS NULL"
+        ),
+        {"id": document_id},
+    )
+    return result.rowcount == 1
+
+
+def managed(connection: Connection, document_id: UUID) -> RowMapping:
+    return next(row for row in list_all(connection) if row["id"] == document_id)
 
 
 def department_ids(connection: Connection, codes: set[str]) -> list[UUID]:
@@ -126,8 +143,9 @@ def add_queued_version(
     connection.execute(
         text(
             "INSERT INTO document_versions (tenant_id, id, document_id, storage_key, status, "
-            "original_name, content_type, size_bytes) VALUES (:tenant_id, :version_id, "
-            ":document_id, :storage_key, 'queued', :original_name, :content_type, :size_bytes)"
+            "original_name, content_type, size_bytes, created_at) VALUES (:tenant_id, :version_id, "
+            ":document_id, :storage_key, 'queued', :original_name, :content_type, :size_bytes, "
+            "clock_timestamp())"
         ),
         {
             "tenant_id": tenant_id,
