@@ -7,6 +7,7 @@ import logging
 from datetime import timedelta
 from uuid import UUID
 
+from dramatiq.middleware import TimeLimitExceeded
 from sqlalchemy import Engine
 
 from app.repositories import versions as repository
@@ -52,9 +53,13 @@ def process(
 
     try:
         _run_steps(storage, tenant_id, version["storage_key"], version["size_bytes"])
-    except Exception as error:
+    # The time limit is raised as a BaseException, so it has to be named.
+    except (Exception, TimeLimitExceeded) as error:
         # Only our own messages are stored; anything else could carry paths or content.
-        reason = str(error) if isinstance(error, ProcessingFailed) else "Processing failed"
+        if isinstance(error, TimeLimitExceeded):
+            reason = "Processing took too long"
+        else:
+            reason = str(error) if isinstance(error, ProcessingFailed) else "Processing failed"
         last = attempt >= MAX_ATTEMPTS
         with tenant_transaction(engine, tenant_id) as connection:
             status = "failed" if last else "queued"

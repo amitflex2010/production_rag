@@ -14,6 +14,7 @@ import pytest
 import redis
 from alembic import command
 from alembic.config import Config
+from dramatiq.middleware import TimeLimitExceeded
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 
@@ -187,6 +188,30 @@ def test_an_unexpected_error_is_not_shown_to_anyone(
     process(get_engine(), Broken(Path("unused")), *queue.jobs[0], stale_seconds=600)
 
     assert version(admin_db)["error"] == "Processing failed"
+
+
+def test_a_timeout_counts_as_a_failed_attempt(
+    client: TestClient,
+    world: World,
+    admin_db: Engine,
+    storage: LocalStorage,
+    queue: RecordingQueue,
+) -> None:
+    class Slow(LocalStorage):
+        def size(self, key: str) -> int:
+            raise TimeLimitExceeded
+
+    upload(client)
+    slow = Slow(Path("unused"))
+
+    for _ in range(MAX_ATTEMPTS - 1):
+        with pytest.raises(ProcessingFailed):
+            process(get_engine(), slow, *queue.jobs[0], stale_seconds=600)
+        row = version(admin_db)
+        assert (row["status"], row["error"]) == ("queued", "Processing took too long")
+    process(get_engine(), slow, *queue.jobs[0], stale_seconds=600)
+
+    assert version(admin_db)["status"] == "failed"
 
 
 def test_a_damaged_file_is_not_marked_ready(

@@ -91,7 +91,8 @@ Status: Not started | In progress | Blocked | Done
 - Search (3.1) must use `visible_to` and test it.
 - Chunking (2.3) must not merge sections (one section is at least one chunk). Sections are short, so merging them would leave so few chunks that the 3.1 and 3.2 targets would pass whatever search does.
 - Nothing creates `users` rows from sign-ins yet; needed by 3.4.
-- `ready` only means the file was checked. 2.4 must queue `ready` versions without chunks again.
+- `ready` only means the file was checked. 2.4 must queue `ready` versions without chunks again, with `attempts` reset to 0.
+- The worker queues every version waiting over a minute again, each minute. Once jobs take seconds (2.3, 2.4), limit the duplicates.
 - JSON request bodies are read before the sign-in check, so `PUT /admin/documents/{id}/departments` accepts any size from anyone; limit it in 3.5.
 - No browser sign-in yet (3.4). `/docs` and `/openapi.json` are open (settle by 5.4).
 - PostgreSQL error messages can still quote a value; log masking is 5.1.
