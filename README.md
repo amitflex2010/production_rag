@@ -34,7 +34,12 @@ Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.use
 | `POST /admin/documents` | admin | upload a file (form fields `file`, `title`, `departments`) |
 
 Uploads accept PDF, Word (`.docx`, no macros) and text (`.txt`, `.md`) up to 20 MB. Files are kept on the
-`documents-data` volume and marked `queued`; processing them is story 2.2.
+`documents-data` volume and marked `queued`. The `worker` service processes them; `GET /admin/documents`
+shows `status` and, after 4 failed attempts, the reason. For now processing only checks the stored file:
+`ready` does not yet mean searchable (stories 2.3 and 2.4).
+
+The worker also looks for waiting versions every minute, so a restart of Redis loses nothing. A version
+whose worker died is taken up again after 10 minutes.
 
 ## Sample data
 

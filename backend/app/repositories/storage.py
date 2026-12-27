@@ -10,6 +10,10 @@ class FileStorage(Protocol):
 
     def delete(self, key: str) -> None: ...
 
+    def size(self, key: str) -> int:
+        """Raises FileNotFoundError when there is no such file."""
+        ...
+
 
 class LocalStorage:
     """Files in a local folder (a Compose volume)."""
@@ -36,3 +40,6 @@ class LocalStorage:
 
     def delete(self, key: str) -> None:
         self._path(key).unlink(missing_ok=True)
+
+    def size(self, key: str) -> int:
+        return self._path(key).stat().st_size

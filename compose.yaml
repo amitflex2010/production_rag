@@ -98,6 +98,7 @@ services:
       DB_USER: app_rw
       DB_PASSWORD: ${HELPDESK_APP_DB_PASSWORD:?set HELPDESK_APP_DB_PASSWORD in .env}
       STORAGE_PATH: /data/documents
+      QUEUE_URL: redis://redis:6379/0
       AUTH_ISSUER: http://127.0.0.1:8080/realms/helpdesk
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
@@ -123,6 +124,28 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  # Processes uploads in the background. No ports; the same database role as the API.
+  worker:
+    build:
+      context: ./backend
+      target: runtime
+    command: ["dramatiq", "app.worker", "--processes", "1", "--threads", "4"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
+      DB_USER: app_rw
+      DB_PASSWORD: ${HELPDESK_APP_DB_PASSWORD:?set HELPDESK_APP_DB_PASSWORD in .env}
+      STORAGE_PATH: /data/documents
+      QUEUE_URL: redis://redis:6379/0
+    volumes:
+      - documents-data:/data/documents
+    restart: on-failure
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
   # Development only, run by "make upload-samples": uploads the sample policies through the API.
   upload-samples:

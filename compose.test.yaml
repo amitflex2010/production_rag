@@ -16,6 +16,14 @@ services:
       timeout: 3s
       retries: 30
 
+  redis:
+    build: ./docker/redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm"]
@@ -53,7 +61,10 @@ services:
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
       SAMPLE_USER_PASSWORD: throwaway
+      QUEUE_URL: redis://redis:6379/0
     depends_on:
+      redis:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       keycloak:

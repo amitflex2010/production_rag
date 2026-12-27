@@ -1,5 +1,6 @@
 """Who may see and manage which documents. The tenant always comes from the principal."""
 
+import logging
 from pathlib import PurePosixPath
 from typing import IO
 from uuid import UUID, uuid4
@@ -8,10 +9,13 @@ from pydantic import BaseModel
 from sqlalchemy import Engine
 
 from app.repositories import documents as repository
+from app.repositories.queue import JobQueue
 from app.repositories.storage import FileStorage
 from app.repositories.tenant import tenant_transaction
 from app.services.auth import Principal
 from app.services.file_types import content_type_of
+
+logger = logging.getLogger(__name__)
 
 
 class Document(BaseModel):
@@ -21,10 +25,9 @@ class Document(BaseModel):
 
 class ManagedDocument(Document):
     departments: list[str]
-
-
-class UploadedDocument(ManagedDocument):
-    status: str
+    # Of the latest version.
+    status: str | None = None
+    error: str | None = None
 
 
 class EmptyFile(Exception):
@@ -79,13 +82,14 @@ class DocumentService:
         self,
         admin: Principal,
         storage: FileStorage,
+        queue: JobQueue,
         *,
         file_name: str,
         content: IO[bytes],
         size: int,
         title: str | None,
         codes: list[str],
-    ) -> UploadedDocument:
+    ) -> ManagedDocument:
         if size == 0:
             raise EmptyFile
         content_type = content_type_of(file_name, content)
@@ -119,6 +123,11 @@ class DocumentService:
         except Exception:
             storage.delete(key)
             raise
-        return UploadedDocument(
+        # After the commit, and outside the clean-up above: the upload has succeeded.
+        try:
+            queue.enqueue(admin.tenant_id, version_id)
+        except Exception as error:  # the worker finds it later
+            logger.warning("Version %s not queued (%s)", version_id, type(error).__name__)
+        return ManagedDocument(
             id=document_id, title=title, departments=sorted(wanted), status="queued"
         )

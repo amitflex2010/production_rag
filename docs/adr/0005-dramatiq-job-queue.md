@@ -8,4 +8,9 @@ Use Dramatiq with Redis for ingestion, with 3 retries and backoff. Each job carr
 Celery: more features and more configuration. A PostgreSQL-based queue: one service fewer, but we would maintain more of it.
 
 ## Consequences
-Jobs can run twice, so every step must be safe to repeat. Only the API may enqueue jobs; Redis is not exposed outside the Compose network.
+Jobs can run twice, so every step must be safe to repeat. Redis is not exposed outside the Compose network.
+
+## Amendment (story 2.2, 2026-12-27)
+The API enqueues jobs, and the worker queues waiting or stalled versions again, because Redis keeps no
+durable copy. PostgreSQL holds the truth. To find them across tenants the worker calls `pending_versions`,
+a `SECURITY DEFINER` function that returns tenant and version ids only.
