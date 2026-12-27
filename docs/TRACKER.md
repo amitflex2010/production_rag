@@ -18,7 +18,7 @@ Status: Not started | In progress | Blocked | Done
 | 2.2 | Background processing | Done | 2026-12-27 | c6171c0, 9eca8d5 | Merged by PR #11 (9cf7d5a). A worker processes uploads; 4 attempts, then failed with a safe reason; waiting and stalled versions are queued again; ready means the file was checked, not searchable; 265 backend tests pass. |
 | 2.3 | Parsing and chunking | Done | 2026-12-27 | e00ea11, 1a9699f | Merged by PR #12 (ac86a03). PDF, Word and text are parsed in a limited process and cut into chunks with heading and page; unreadable files fail at once; existing files are processed again; 320 backend tests pass. |
 | 2.4 | Embeddings | Done | 2026-12-27 | c3ee200, 8743e6b | Merged by PR #13 (58ba67b). Each chunk is embedded with text-embedding-3-small; vectors are reused within a tenant; ready now means embedded and current; OpenAI problems leave files waiting instead of failing them; 352 backend tests pass; checked once against OpenAI: 174 vectors for the 24 policies, nothing sent again on reprocessing. |
-| 2.5 | Versions and deletion | In progress | 2026-12-27 | 09b4295, f3393ef | On branch story/2.5, awaiting review. New versions switch in one step when ready; deletion is permanent; the worker removes deleted and replaced versions; 374 backend tests pass; checked once on a full stack with OpenAI: an updated policy sent one request, a deleted one was gone at once and then removed. |
+| 2.5 | Versions and deletion | In progress | 2026-12-27 | 09b4295, f3393ef | On branch story/2.5, awaiting review in PR #14. New versions switch in one step when ready; deletion is permanent; the worker removes deleted and replaced versions; 374 backend tests pass; checked once on a full stack with OpenAI: an updated policy sent one request, a deleted one was gone at once and then removed. |
 | 3.1 | Hybrid search | Not started | | | |
 | 3.2 | Reranking | Not started | | | |
 | 3.3 | Cited answers and refusal | Not started | | | |
@@ -110,7 +110,7 @@ Status: Not started | In progress | Blocked | Done
 
 ### Sprint 2: Ingestion (2026-12-27)
 
-**Done:** 2.1 to 2.4 are merged (PRs #10 to #13). 2.5 is built and awaits review; the sprint is complete when it merges.
+**Done:** 2.1 to 2.4 are merged (PRs #10 to #13). 2.5 awaits review in PR #14; the sprint is complete when it merges.
 
 **Carried over:** nothing.
 
