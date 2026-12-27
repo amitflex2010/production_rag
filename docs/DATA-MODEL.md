@@ -7,8 +7,10 @@ Access and lifecycle rules:
 - A conversation is readable only by its owner.
 - A document with no department is visible to nobody in answers. Admins manage all documents, but their answers use only their own departments.
 - Deleting a document also removes its files and chunks. Saved `sources` keep only the document id and title.
+- Deletion is permanent. The document row stays with `deleted_at` set and no current version; the worker removes its versions (story 2.5).
+- A version replaced by a newer current one is removed too: there is no history (story 2.5).
 - The application role is subject to RLS. A separate role that bypasses RLS is used only by migrations, tenant setup and backups, never by the API or worker (story 1.2).
-- One exception (story 2.2): `pending_versions` runs as that role and gives the worker the tenant and version ids of waiting or stalled versions, nothing else.
+- One exception (story 2.2): `pending_versions` runs as that role and gives the worker the tenant and version ids of waiting, stalled or removable (deleted or replaced) versions, nothing else.
 - Every tenant table has forced RLS and a policy, and a test checks this.
 - Storage for resolved questions, quotas, embedding cost and upload details is added by the stories that need it.
 

@@ -25,6 +25,35 @@ class StoredChunk(Protocol):
     def content_hash(self) -> str: ...
 
 
+def removable_file(connection: Connection, version_id: UUID) -> str | None:
+    """The storage key, if the version is to be removed: its document is deleted, or a newer
+    version is current. Such a version is never processed or sent anywhere again.
+    """
+    query = text(
+        "SELECT v.storage_key FROM document_versions v WHERE v.id = :id AND EXISTS "
+        "(SELECT 1 FROM documents d LEFT JOIN document_versions c "
+        "ON c.tenant_id = d.tenant_id AND c.id = d.current_version_id "
+        "WHERE d.tenant_id = v.tenant_id AND d.id = v.document_id "
+        "AND (d.deleted_at IS NOT NULL OR c.created_at > v.created_at))"
+    )
+    return connection.execute(query, {"id": version_id}).scalar_one_or_none()
+
+
+def delete_version(connection: Connection, version_id: UUID) -> None:
+    """Its chunks go with it."""
+    connection.execute(text("DELETE FROM document_versions WHERE id = :id"), {"id": version_id})
+
+
+def lock_document(connection: Connection, version_id: UUID) -> None:
+    """Taken before the version is touched, so that switches and deletion happen one at a time."""
+    query = text(
+        "SELECT 1 FROM documents d JOIN document_versions v "
+        "ON v.tenant_id = d.tenant_id AND v.document_id = d.id "
+        "WHERE v.id = :id FOR UPDATE OF d"
+    )
+    connection.execute(query, {"id": version_id})
+
+
 def lock(connection: Connection, version_id: UUID, stale: timedelta) -> RowMapping | None:
     """The version if it is waiting, or stuck in processing; None otherwise."""
     query = text(
@@ -77,7 +106,10 @@ def give_up(connection: Connection, version_id: UUID, error: str) -> None:
 
 
 def renew(connection: Connection, version_id: UUID, attempt: int) -> bool:
-    """True if this attempt still owns the version. Locks the row until the transaction ends."""
+    """True if this attempt still owns the version and it is still wanted.
+
+    Locks the row until the transaction ends.
+    """
     result = connection.execute(
         text(
             "UPDATE document_versions SET updated_at = now() "
@@ -85,7 +117,7 @@ def renew(connection: Connection, version_id: UUID, attempt: int) -> bool:
         ),
         {"id": version_id, "attempt": attempt},
     )
-    return result.rowcount == 1
+    return result.rowcount == 1 and removable_file(connection, version_id) is None
 
 
 def postpone(connection: Connection, version_id: UUID, attempt: int, reason: str) -> None:
@@ -170,10 +202,14 @@ def set_embeddings(
 
 
 def make_current(connection: Connection, version_id: UUID) -> None:
+    """Unless the document is deleted or a newer version is current. Lock the document first."""
     connection.execute(
         text(
             "UPDATE documents d SET current_version_id = v.id FROM document_versions v "
-            "WHERE v.id = :id AND d.tenant_id = v.tenant_id AND d.id = v.document_id"
+            "WHERE v.id = :id AND d.tenant_id = v.tenant_id AND d.id = v.document_id "
+            "AND d.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM document_versions c "
+            "WHERE c.tenant_id = d.tenant_id AND c.id = d.current_version_id "
+            "AND c.created_at > v.created_at)"
         ),
         {"id": version_id},
     )

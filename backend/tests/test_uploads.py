@@ -7,7 +7,7 @@ import zipfile
 from collections.abc import Iterator, MutableMapping
 from pathlib import Path
 from typing import IO, Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
@@ -210,7 +210,9 @@ def test_a_file_one_byte_over_20_mb_is_rejected(
     assert (stored(files), versions(admin_db)) == ([], [])
 
 
-def call_app(headers: dict[str, str], body_chunks: int) -> tuple[int, int]:
+def call_app(
+    headers: dict[str, str], body_chunks: int, path: str = "/admin/documents"
+) -> tuple[int, int]:
     """Sends a chunked upload with no Content-Length. Returns (status, chunks the app read)."""
     opening = b'--b\r\nContent-Disposition: form-data; name="file"; filename="a.txt"\r\n\r\n'
     read = 0
@@ -232,8 +234,8 @@ def call_app(headers: dict[str, str], body_chunks: int) -> tuple[int, int]:
         "http_version": "1.1",
         "method": "POST",
         "scheme": "http",
-        "path": "/admin/documents",
-        "raw_path": b"/admin/documents",
+        "path": path,
+        "raw_path": path.encode(),
         "root_path": "",
         "query_string": b"",
         "headers": [(k.lower().encode(), v.encode()) for k, v in all_headers.items()],
@@ -368,3 +370,37 @@ def test_a_storage_failure_leaves_no_rows(
         upload(client, "a.txt", b"text")
 
     nothing_was_kept(admin_db, files, document_count(world))
+
+
+@pytest.mark.parametrize(("headers", "status"), [({}, 401), (auth(roles=["employee"]), 403)])
+def test_a_new_version_is_not_read_from_a_caller_who_may_not_upload(
+    client: TestClient, headers: dict[str, str], status: int
+) -> None:
+    path = f"/admin/documents/{uuid4()}/versions"
+
+    assert call_app(headers, body_chunks=100, path=path) == (status, 0)
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "status"),
+    [("big.txt", b"a" * (MAX_BYTES + 1), 413), ("page.html", b"<html>", 415)],
+)
+def test_a_new_version_keeps_the_upload_limits(
+    client: TestClient,
+    world: World,
+    admin_db: Engine,
+    files: Path,
+    name: str,
+    content: bytes,
+    status: int,
+) -> None:
+    document = upload(client, "a.txt", b"text").json()["id"]
+
+    response = client.post(
+        f"/admin/documents/{document}/versions",
+        files={"file": (name, content)},
+        headers=auth(**ADMIN),
+    )
+
+    assert response.status_code == status
+    assert (len(stored(files)), len(versions(admin_db))) == (1, 1)

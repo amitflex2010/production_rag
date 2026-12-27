@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
@@ -5,9 +7,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import FormData
 
 from app.api.auth import CurrentPrincipal, require_admin
-from app.api.upload_form import OPENAPI_BODY, DepartmentCode, parse_form, read_form, safe_name
+from app.api.upload_form import (
+    OPENAPI_BODY,
+    VERSION_OPENAPI_BODY,
+    DepartmentCode,
+    parse_file_only,
+    parse_form,
+    read_form,
+    safe_name,
+)
 from app.repositories.database import get_engine
 from app.repositories.queue import DramatiqQueue, JobQueue
 from app.repositories.storage import FileStorage, LocalStorage
@@ -86,28 +97,14 @@ def set_document_departments(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown department") from None
 
 
-@admin_router.post("", status_code=status.HTTP_201_CREATED, openapi_extra=OPENAPI_BODY)
-async def upload_document(
-    request: Request,
-    principal: CurrentPrincipal,
-    service: Service,
-    storage: Storage,
-    queue: Queue,
-) -> ManagedDocument:
+@asynccontextmanager
+async def _upload_errors(request: Request) -> AsyncIterator[FormData]:
+    """The upload form, with the service's errors turned into answers."""
     form = await read_form(request)
     try:
-        file, fields = parse_form(form)
-        return await run_in_threadpool(
-            service.upload,
-            principal,
-            storage,
-            queue,
-            file_name=safe_name(file.filename or ""),
-            content=file.file,
-            size=file.size or 0,
-            title=fields.title,
-            codes=fields.departments,
-        )
+        yield form
+    except DocumentNotFound:
+        raise not_found() from None
     except UnsupportedType:
         raise HTTPException(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Only PDF, Word (.docx) and text files"
@@ -120,3 +117,61 @@ async def upload_document(
         raise HTTPException(status.HTTP_409_CONFLICT, "Tenant is not set up") from None
     finally:
         await form.close()
+
+
+@admin_router.post("", status_code=status.HTTP_201_CREATED, openapi_extra=OPENAPI_BODY)
+async def upload_document(
+    request: Request,
+    principal: CurrentPrincipal,
+    service: Service,
+    storage: Storage,
+    queue: Queue,
+) -> ManagedDocument:
+    async with _upload_errors(request) as form:
+        file, fields = parse_form(form)
+        return await run_in_threadpool(
+            service.upload,
+            principal,
+            storage,
+            queue,
+            file_name=safe_name(file.filename or ""),
+            content=file.file,
+            size=file.size or 0,
+            title=fields.title,
+            codes=fields.departments,
+        )
+
+
+@admin_router.post(
+    "/{document_id}/versions",
+    status_code=status.HTTP_201_CREATED,
+    openapi_extra=VERSION_OPENAPI_BODY,
+)
+async def upload_new_version(
+    document_id: UUID,
+    request: Request,
+    principal: CurrentPrincipal,
+    service: Service,
+    storage: Storage,
+    queue: Queue,
+) -> ManagedDocument:
+    async with _upload_errors(request) as form:
+        file = parse_file_only(form)
+        return await run_in_threadpool(
+            service.upload_version,
+            principal,
+            storage,
+            queue,
+            document_id,
+            file_name=safe_name(file.filename or ""),
+            content=file.file,
+            size=file.size or 0,
+        )
+
+
+@admin_router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(document_id: UUID, principal: CurrentPrincipal, service: Service) -> None:
+    try:
+        service.delete(principal, document_id)
+    except DocumentNotFound:
+        raise not_found() from None

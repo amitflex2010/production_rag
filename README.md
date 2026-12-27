@@ -33,6 +33,8 @@ Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.use
 | `GET /admin/documents` | admin | all of the tenant's documents |
 | `PUT /admin/documents/{id}/departments` | admin | assign departments |
 | `POST /admin/documents` | admin | upload a file (form fields `file`, `title`, `departments`) |
+| `POST /admin/documents/{id}/versions` | admin | upload a new version (form field `file` only) |
+| `DELETE /admin/documents/{id}` | admin | delete a document; there is no undo |
 
 Uploads accept PDF, Word (`.docx`, no macros) and text (`.txt`, `.md`) up to 20 MB. Files are kept on the
 `documents-data` volume and marked `queued`. The `worker` service processes them; `GET /admin/documents`
@@ -45,6 +47,12 @@ are not supported.
 **The text of every uploaded file is sent to OpenAI: use sample data only.** If OpenAI cannot be used (no key,
 a rejected key, no quota, an outage), files stay `queued` with the reason and are tried again every minute or so.
 After changing the key, run `docker compose up -d worker`.
+
+A new version replaces the old one in one step once it is `ready`; until then, and if it fails, the old one
+stays in use (`in_use` in `GET /admin/documents`; `status` describes the latest upload). A deleted document
+disappears at once. The worker then removes the files and text of deleted and replaced versions, normally
+within a minute or two; only a deleted document's id and title remain. A batch already on its way to OpenAI
+cannot be recalled. There is no version history.
 
 The worker also looks for waiting versions every minute, so a restart of Redis loses nothing. A version
 whose worker died is taken up again after 10 minutes.

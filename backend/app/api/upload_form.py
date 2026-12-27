@@ -52,6 +52,23 @@ OPENAPI_BODY: dict[str, Any] = {
 }
 
 
+# A new version: the title and departments stay as they are.
+VERSION_OPENAPI_BODY: dict[str, Any] = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "required": ["file"],
+                    "properties": {"file": {"type": "string", "format": "binary"}},
+                }
+            }
+        },
+    }
+}
+
+
 def too_large() -> HTTPException:
     return HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Files are limited to 20 MB")
 
@@ -80,12 +97,23 @@ async def read_form(request: Request) -> FormData:
     return await Request(request.scope, counted).form(max_files=1, max_fields=60)
 
 
-def parse_form(form: FormData) -> tuple[UploadFile, UploadFields]:
+def parse_file(form: FormData) -> UploadFile:
     file = form.get("file")
     if not isinstance(file, UploadFile):
         raise _invalid("A file is required")
     if (file.size or 0) > MAX_FILE_BYTES:
         raise too_large()
+    return file
+
+
+def parse_file_only(form: FormData) -> UploadFile:
+    if any(key != "file" for key in form):
+        raise _invalid("A new version takes a file only")
+    return parse_file(form)
+
+
+def parse_form(form: FormData) -> tuple[UploadFile, UploadFields]:
+    file = parse_file(form)
     values: dict[str, Any] = {key: form.get(key) for key in form if key != "file"}
     if "departments" in values:
         values["departments"] = form.getlist("departments")

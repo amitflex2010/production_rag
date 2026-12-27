@@ -1,7 +1,8 @@
 """Processes uploaded versions. Safe to run more than once for the same version.
 
 The stored file is checked, parsed and cut into chunks, and each chunk is embedded. A problem
-with the embedding service leaves the file waiting; it never fails it.
+with the embedding service leaves the file waiting; it never fails it. A version of a deleted
+document, or one that has been replaced, is removed instead of processed.
 """
 
 import logging
@@ -81,6 +82,21 @@ def _embed(
     return True
 
 
+def _remove(
+    engine: Engine, storage: FileStorage, tenant_id: UUID, version_id: UUID, key: str
+) -> None:
+    """The file first: if it cannot be deleted, the row stays and the sweep tries again."""
+    try:
+        if key.startswith(f"{tenant_id}/"):
+            storage.delete(key)
+    except OSError as error:
+        logger.warning("Version %s not removed (%s)", version_id, type(error).__name__)
+        return
+    with tenant_transaction(engine, tenant_id) as connection:
+        repository.delete_version(connection, version_id)
+    logger.info("Removed version %s", version_id)
+
+
 def process(
     engine: Engine,
     storage: FileStorage,
@@ -91,6 +107,12 @@ def process(
     stale_seconds: int,
 ) -> None:
     """tenant_id comes from the job; row-level security then limits every statement to it."""
+    with tenant_transaction(engine, tenant_id) as connection:
+        unwanted = repository.removable_file(connection, version_id)
+    if unwanted is not None:
+        _remove(engine, storage, tenant_id, version_id, unwanted)
+        return
+
     with tenant_transaction(engine, tenant_id) as connection:
         version = repository.lock(connection, version_id, timedelta(seconds=stale_seconds))
         if version is None:
@@ -148,6 +170,7 @@ def process(
 
     # One transaction: ready and current appear together, and only for the current attempt.
     with tenant_transaction(engine, tenant_id) as connection:
+        repository.lock_document(connection, version_id)
         if repository.finish(connection, version_id, attempt, "ready", None):
             repository.make_current(connection, version_id)
 
@@ -155,7 +178,7 @@ def process(
 def requeue_pending(
     engine: Engine, queue: JobQueue, *, queued_seconds: int, stale_seconds: int
 ) -> int:
-    """Queues waiting and stalled versions again: PostgreSQL, not Redis, holds the truth.
+    """Queues waiting, stalled and removable versions: PostgreSQL, not Redis, holds the truth.
 
     Nothing is added while jobs still wait, so that each version is not queued over and over.
     """

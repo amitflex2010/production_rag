@@ -14,3 +14,7 @@ Jobs can run twice, so every step must be safe to repeat. Redis is not exposed o
 The API enqueues jobs, and the worker queues waiting or stalled versions again, because Redis keeps no
 durable copy. PostgreSQL holds the truth. To find them across tenants the worker calls `pending_versions`,
 a `SECURITY DEFINER` function that returns tenant and version ids only.
+
+## Amendment (story 2.5, 2026-12-27)
+`pending_versions` also returns versions to be removed: those of deleted documents, and those replaced by a
+newer current version. It still returns ids only.

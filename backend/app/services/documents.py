@@ -28,6 +28,8 @@ class ManagedDocument(Document):
     # Of the latest version.
     status: str | None = None
     error: str | None = None
+    # A version is being used in answers; a newer one may still be processing or have failed.
+    in_use: bool = False
 
 
 class EmptyFile(Exception):
@@ -124,10 +126,57 @@ class DocumentService:
             storage.delete(key)
             raise
         # After the commit, and outside the clean-up above: the upload has succeeded.
-        try:
-            queue.enqueue(admin.tenant_id, version_id)
-        except Exception as error:  # the worker finds it later
-            logger.warning("Version %s not queued (%s)", version_id, type(error).__name__)
+        self._enqueue(queue, admin.tenant_id, version_id)
         return ManagedDocument(
             id=document_id, title=title, departments=sorted(wanted), status="queued"
         )
+
+    def upload_version(
+        self,
+        admin: Principal,
+        storage: FileStorage,
+        queue: JobQueue,
+        document_id: UUID,
+        *,
+        file_name: str,
+        content: IO[bytes],
+        size: int,
+    ) -> ManagedDocument:
+        """The version in use stays until this one is ready."""
+        if size == 0:
+            raise EmptyFile
+        content_type = content_type_of(file_name, content)
+        version_id = uuid4()
+        key = f"{admin.tenant_id}/{document_id}/{version_id}"
+        try:
+            with tenant_transaction(self._engine, admin.tenant_id) as connection:
+                if not repository.lock_existing(connection, document_id):
+                    raise DocumentNotFound
+                storage.save(key, content)
+                repository.add_queued_version(
+                    connection,
+                    tenant_id=admin.tenant_id,
+                    document_id=document_id,
+                    version_id=version_id,
+                    storage_key=key,
+                    original_name=file_name,
+                    content_type=content_type,
+                    size_bytes=size,
+                )
+                row = repository.managed(connection, document_id)
+        except Exception:
+            storage.delete(key)
+            raise
+        self._enqueue(queue, admin.tenant_id, version_id)
+        return ManagedDocument.model_validate(dict(row))
+
+    def delete(self, admin: Principal, document_id: UUID) -> None:
+        with tenant_transaction(self._engine, admin.tenant_id) as connection:
+            if not repository.mark_deleted(connection, document_id):
+                raise DocumentNotFound
+
+    def _enqueue(self, queue: JobQueue, tenant_id: UUID, version_id: UUID) -> None:
+        try:
+            queue.enqueue(tenant_id, version_id)
+        except Exception as error:  # the worker finds it later
+            logger.warning("Version %s not queued (%s)", version_id, type(error).__name__)
