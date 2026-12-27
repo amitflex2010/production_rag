@@ -6,7 +6,8 @@ Project documents are in `docs/`. Use sample data only.
 
 Needs Docker with Compose.
 
-1. Once: copy `.env.example` to `.env` and fill in every value.
+1. Once: copy `.env.example` to `.env` and fill in every value. `HELPDESK_OPENAI_API_KEY` may stay empty:
+   the stack starts, and uploads wait until a key is set.
    Variables already set in your shell take priority over `.env`.
 2. Start everything: `docker compose up --build --wait`
 
@@ -36,8 +37,14 @@ Sample users (development realm, `docker/keycloak/helpdesk-realm.json`): `hr.use
 Uploads accept PDF, Word (`.docx`, no macros) and text (`.txt`, `.md`) up to 20 MB. Files are kept on the
 `documents-data` volume and marked `queued`. The `worker` service processes them; `GET /admin/documents`
 shows `status` and the reason for a failure. Processing extracts the text and cuts it into chunks, keeping
-the heading (and, for PDFs, the page). A file with no text, a password or damage fails at once; other errors
-are tried 4 times. Scanned PDFs are not supported. `ready` does not yet mean searchable (story 2.4).
+the heading (and, for PDFs, the page). Each chunk is then embedded by OpenAI; identical text the same company
+already has is not sent again. A version is `ready`, and the document's current one, once every chunk has a
+vector. A file with no text, a password or damage fails at once; other errors are tried 4 times. Scanned PDFs
+are not supported.
+
+**The text of every uploaded file is sent to OpenAI: use sample data only.** If OpenAI cannot be used (no key,
+a rejected key, no quota, an outage), files stay `queued` with the reason and are tried again every minute or so.
+After changing the key, run `docker compose up -d worker`.
 
 The worker also looks for waiting versions every minute, so a restart of Redis loses nothing. A version
 whose worker died is taken up again after 10 minutes.

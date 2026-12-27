@@ -1,6 +1,7 @@
 """Processes uploaded versions. Safe to run more than once for the same version.
 
-The stored file is checked, parsed and cut into chunks. Embeddings (2.4) follow in _run_steps.
+The stored file is checked, parsed and cut into chunks, and each chunk is embedded. A problem
+with the embedding service leaves the file waiting; it never fails it.
 """
 
 import logging
@@ -11,10 +12,12 @@ from dramatiq.middleware import TimeLimitExceeded
 from sqlalchemy import Engine
 
 from app.repositories import versions as repository
+from app.repositories.embedder import Embedder, EmbeddingRejected, EmbeddingUnavailable
 from app.repositories.queue import JobQueue
 from app.repositories.storage import FileStorage
 from app.repositories.tenant import tenant_transaction
 from app.services.chunking import Chunk, chunk
+from app.services.embeddings import batches, embedding_text
 from app.services.parsing import Unreadable
 from app.services.sandbox import ParsingFailed, read_sections
 
@@ -53,8 +56,39 @@ def _run_steps(
         raise ProcessingFailed(str(error)) from None
 
 
+def _embed(
+    engine: Engine, embedder: Embedder, tenant_id: UUID, version_id: UUID, attempt: int
+) -> bool:
+    """Saves each batch as it arrives, so a retry continues where this stopped.
+
+    Returns False if a later attempt has taken over.
+    """
+    with tenant_transaction(engine, tenant_id) as connection:
+        rows = repository.unembedded(connection, version_id)
+    hashes = iter([row["content_hash"] for row in rows])
+    for batch in batches([embedding_text(row["heading"], row["content"]) for row in rows]):
+        try:
+            vectors = embedder.embed(batch)
+        except TimeLimitExceeded:
+            # A slow service is not the file's fault, and the finished batches are saved.
+            raise EmbeddingUnavailable("Waiting for OpenAI: it took too long") from None
+        with tenant_transaction(engine, tenant_id) as connection:
+            if not repository.renew(connection, version_id, attempt):
+                return False
+            repository.set_embeddings(
+                connection, version_id, embedder.model, [(next(hashes), v) for v in vectors]
+            )
+    return True
+
+
 def process(
-    engine: Engine, storage: FileStorage, tenant_id: UUID, version_id: UUID, *, stale_seconds: int
+    engine: Engine,
+    storage: FileStorage,
+    embedder: Embedder,
+    tenant_id: UUID,
+    version_id: UUID,
+    *,
+    stale_seconds: int,
 ) -> None:
     """tenant_id comes from the job; row-level security then limits every statement to it."""
     with tenant_transaction(engine, tenant_id) as connection:
@@ -76,6 +110,17 @@ def process(
             version["size_bytes"],
             version["content_type"],
         )
+        with tenant_transaction(engine, tenant_id) as connection:
+            if not repository.renew(connection, version_id, attempt):
+                return
+            repository.replace_chunks(connection, tenant_id, version_id, chunks, embedder.model)
+        if not _embed(engine, embedder, tenant_id, version_id, attempt):
+            return
+    except EmbeddingUnavailable as error:
+        with tenant_transaction(engine, tenant_id) as connection:
+            repository.postpone(connection, version_id, attempt, str(error))
+        logger.warning("Version %s: %s", version_id, error)
+        return
     except Unreadable as error:
         with tenant_transaction(engine, tenant_id) as connection:
             reason = UNREADABLE_REASONS.get(error.code, "The file could not be read")
@@ -88,7 +133,8 @@ def process(
         if isinstance(error, TimeLimitExceeded):
             reason = "Processing took too long"
         else:
-            reason = str(error) if isinstance(error, ProcessingFailed) else "Processing failed"
+            ours = isinstance(error, ProcessingFailed | EmbeddingRejected)
+            reason = str(error) if ours else "Processing failed"
         last = attempt >= MAX_ATTEMPTS
         with tenant_transaction(engine, tenant_id) as connection:
             status = "failed" if last else "queued"
@@ -100,16 +146,21 @@ def process(
             raise ProcessingFailed(reason) from None
         return
 
-    # One transaction: ready and its chunks appear together, and only for the current attempt.
+    # One transaction: ready and current appear together, and only for the current attempt.
     with tenant_transaction(engine, tenant_id) as connection:
         if repository.finish(connection, version_id, attempt, "ready", None):
-            repository.replace_chunks(connection, tenant_id, version_id, chunks)
+            repository.make_current(connection, version_id)
 
 
 def requeue_pending(
     engine: Engine, queue: JobQueue, *, queued_seconds: int, stale_seconds: int
 ) -> int:
-    """Queues waiting and stalled versions again: PostgreSQL, not Redis, holds the truth."""
+    """Queues waiting and stalled versions again: PostgreSQL, not Redis, holds the truth.
+
+    Nothing is added while jobs still wait, so that each version is not queued over and over.
+    """
+    if queue.waiting():
+        return 0
     with engine.begin() as connection:
         jobs = repository.pending(
             connection, timedelta(seconds=queued_seconds), timedelta(seconds=stale_seconds)

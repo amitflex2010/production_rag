@@ -12,9 +12,11 @@ from alembic.config import Config
 from sqlalchemy import Engine, create_engine, text
 
 from app.repositories.database import database_url, get_engine
+from app.repositories.embedder import EmbeddingUnavailable
 from app.repositories.storage import LocalStorage
 from app.services.processing import ProcessingFailed, process
 from tests.files import pdf
+from tests.openai_fake import FakeEmbedder
 from tests.seed import seed_documents
 from tests.tokens import OTHER_TENANT, TENANT
 
@@ -70,7 +72,7 @@ def rows(engine: Engine, query: str) -> list[Any]:
 
 
 def run(storage: LocalStorage, version_id: UUID, tenant: str = TENANT) -> None:
-    process(get_engine(), storage, UUID(tenant), version_id, stale_seconds=600)
+    process(get_engine(), storage, FakeEmbedder(), UUID(tenant), version_id, stale_seconds=600)
 
 
 def test_chunks_are_stored_with_heading_and_page(admin_db: Engine, storage: LocalStorage) -> None:
@@ -79,12 +81,12 @@ def test_chunks_are_stored_with_heading_and_page(admin_db: Engine, storage: Loca
 
     run(storage, version_id)
 
-    query = "SELECT position, heading, page, content, embedding, embedding_model FROM chunks"
-    assert rows(admin_db, query) == [(0, "Leave", 1, "You get 25 days.", None, None)]
+    query = "SELECT position, heading, page, content FROM chunks"
+    assert rows(admin_db, query) == [(0, "Leave", 1, "You get 25 days.")]
     assert rows(admin_db, "SELECT status, error FROM document_versions") == [("ready", None)]
     assert rows(
         admin_db, "SELECT count(*) FROM documents WHERE current_version_id IS NOT NULL"
-    ) == [(0,)]
+    ) == [(1,)]
 
 
 def test_running_again_leaves_one_set_of_chunks(admin_db: Engine, storage: LocalStorage) -> None:
@@ -168,7 +170,10 @@ def test_the_migration_queues_ready_files_again_and_can_be_undone(
     query = "SELECT status, attempts FROM document_versions"
     assert rows(engine, query) == [("queued", 0)]
     try:
-        run(storage, version_id)
+        waiting = FakeEmbedder()
+        waiting.failure, waiting.fail_from = EmbeddingUnavailable("waiting"), 1
+        process(get_engine(), storage, waiting, UUID(TENANT), version_id, stale_seconds=600)
+        assert rows(engine, "SELECT count(*) FROM chunks") == [(1,)]
         command.downgrade(config, "0004")  # removes the chunks that have no embedding
         assert rows(engine, "SELECT count(*) FROM chunks") == [(0,)]
     finally:

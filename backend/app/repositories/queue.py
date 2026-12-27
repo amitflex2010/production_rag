@@ -20,6 +20,10 @@ _redis_broker: Callable[..., RedisBroker] = RedisBroker
 class JobQueue(Protocol):
     def enqueue(self, tenant_id: UUID, version_id: UUID) -> None: ...
 
+    def waiting(self) -> int:
+        """Jobs not yet picked up by a worker."""
+        ...
+
 
 def make_broker(url: str) -> RedisBroker:
     client = redis.Redis.from_url(url, socket_connect_timeout=_TIMEOUT_SECONDS)
@@ -36,6 +40,11 @@ class DramatiqQueue:
             retry=Retry(NoBackoff(), 1),
         )
         self._broker = _redis_broker(client=client)
+        self._client = client
+
+    def waiting(self) -> int:
+        # Dramatiq keeps the ids of waiting messages in this list.
+        return self._client.llen(f"{self._broker.namespace}:{QUEUE_NAME}")
 
     def enqueue(self, tenant_id: UUID, version_id: UUID) -> None:
         self._broker.enqueue(
