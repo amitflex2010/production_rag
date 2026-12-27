@@ -14,9 +14,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 from app.api.auth import get_verifier
-from app.api.documents import get_storage
+from app.api.documents import get_queue, get_storage
 from app.main import app
 from app.repositories.database import database_url, get_engine
+from app.repositories.queue import DramatiqQueue
 from app.repositories.setup import ensure_tenant
 from app.repositories.storage import LocalStorage
 from app.upload_samples import upload_samples
@@ -164,6 +165,7 @@ def test_sample_policies_upload_once_through_the_api(
     command.upgrade(config, "head")
     seed_tenants()
     app.dependency_overrides[get_storage] = lambda: LocalStorage(tmp_path)
+    app.dependency_overrides[get_queue] = lambda: DramatiqQueue(os.environ["QUEUE_URL"])
 
     def send(method: str, path: str, bearer: str, body: bytes, content_type: str) -> Any:
         headers = {"Authorization": f"Bearer {bearer}", "Content-Type": content_type}

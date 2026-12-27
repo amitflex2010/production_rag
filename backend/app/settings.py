@@ -43,6 +43,28 @@ class StorageSettings(BaseSettings):
     path: Path
 
 
+class QueueSettings(BaseSettings):
+    """The job queue, from QUEUE_* variables."""
+
+    model_config = SettingsConfigDict(env_prefix="QUEUE_")
+
+    url: str = Field(min_length=1)
+
+
+class WorkerSettings(BaseSettings):
+    """Retry and recovery timing, from WORKER_* variables."""
+
+    model_config = SettingsConfigDict(env_prefix="WORKER_")
+
+    retry_min_ms: int = Field(default=1000, ge=1)
+    retry_max_ms: int = Field(default=10_000, ge=1)
+    # Versions still waiting after this long are queued again.
+    queued_seconds: int = Field(default=60, ge=0)
+    # Processing for longer than this means the worker died.
+    stale_seconds: int = Field(default=600, ge=10)
+    sweep_seconds: int = Field(default=60, ge=1)
+
+
 class AuthSettings(BaseSettings):
     """How to check tokens, from AUTH_* variables."""
 

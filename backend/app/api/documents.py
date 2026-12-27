@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.auth import CurrentPrincipal, require_admin
 from app.api.upload_form import OPENAPI_BODY, DepartmentCode, parse_form, read_form, safe_name
 from app.repositories.database import get_engine
+from app.repositories.queue import DramatiqQueue, JobQueue
 from app.repositories.storage import FileStorage, LocalStorage
 from app.services.documents import (
     Document,
@@ -18,10 +19,9 @@ from app.services.documents import (
     ManagedDocument,
     TenantNotSetUp,
     UnknownDepartment,
-    UploadedDocument,
 )
 from app.services.file_types import UnsupportedType
-from app.settings import StorageSettings
+from app.settings import QueueSettings, StorageSettings
 
 router = APIRouter(prefix="/documents")
 # The check is on the router, so a route added here cannot forget it.
@@ -36,8 +36,13 @@ def get_storage() -> FileStorage:
     return LocalStorage(StorageSettings().path)
 
 
+def get_queue() -> JobQueue:
+    return DramatiqQueue(QueueSettings().url)
+
+
 Service = Annotated[DocumentService, Depends(get_document_service)]
 Storage = Annotated[FileStorage, Depends(get_storage)]
+Queue = Annotated[JobQueue, Depends(get_queue)]
 
 
 class DepartmentAssignment(BaseModel):
@@ -83,8 +88,12 @@ def set_document_departments(
 
 @admin_router.post("", status_code=status.HTTP_201_CREATED, openapi_extra=OPENAPI_BODY)
 async def upload_document(
-    request: Request, principal: CurrentPrincipal, service: Service, storage: Storage
-) -> UploadedDocument:
+    request: Request,
+    principal: CurrentPrincipal,
+    service: Service,
+    storage: Storage,
+    queue: Queue,
+) -> ManagedDocument:
     form = await read_form(request)
     try:
         file, fields = parse_form(form)
@@ -92,6 +101,7 @@ async def upload_document(
             service.upload,
             principal,
             storage,
+            queue,
             file_name=safe_name(file.filename or ""),
             content=file.file,
             size=file.size or 0,

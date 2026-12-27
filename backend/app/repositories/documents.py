@@ -60,7 +60,11 @@ def list_all(connection: Connection) -> list[RowMapping]:
     query = text(
         "SELECT d.id, d.title, "
         "coalesce(array_agg(p.code ORDER BY p.code) FILTER (WHERE p.code IS NOT NULL), "
-        "'{}') AS departments "
+        "'{}') AS departments, "
+        "(SELECT v.status FROM document_versions v WHERE v.tenant_id = d.tenant_id "
+        "AND v.document_id = d.id ORDER BY v.created_at DESC LIMIT 1) AS status, "
+        "(SELECT v.error FROM document_versions v WHERE v.tenant_id = d.tenant_id "
+        "AND v.document_id = d.id ORDER BY v.created_at DESC LIMIT 1) AS error "
         "FROM documents d "
         "LEFT JOIN document_departments dd "
         "ON dd.tenant_id = d.tenant_id AND dd.document_id = d.id "

@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 
 from app.api.auth import get_verifier
-from app.api.documents import get_storage
+from app.api.documents import get_queue, get_storage
 from app.api.upload_form import safe_name
 from app.main import app
 from app.repositories import documents as repository
@@ -29,6 +29,11 @@ from tests.tokens import AUDIENCE, ISSUER, OTHER_TENANT, TENANT, StaticKeys, tok
 MAX_BYTES = 20 * 1024 * 1024
 PDF = b"%PDF-1.7\n1 0 obj << >> endobj\n%%EOF\n"
 ADMIN = {"departments": ["IT"], "roles": ["employee", "admin"]}
+
+
+class NoQueue:
+    def enqueue(self, tenant_id: UUID, version_id: UUID) -> None:
+        pass
 
 
 def docx(*extra: str, document: bool = True) -> bytes:
@@ -70,6 +75,7 @@ def files(tmp_path: Path) -> Path:
 def client(files: Path) -> Iterator[TestClient]:
     app.dependency_overrides[get_verifier] = lambda: TokenVerifier(ISSUER, AUDIENCE, StaticKeys())
     app.dependency_overrides[get_storage] = lambda: LocalStorage(files)
+    app.dependency_overrides[get_queue] = lambda: NoQueue()
     yield TestClient(app)
     app.dependency_overrides.clear()
 
