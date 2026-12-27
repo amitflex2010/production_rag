@@ -84,8 +84,8 @@ Status: Not started | In progress | Blocked | Done
 - Department access is one shared query filter (`visible_to`); row-level security covers tenants only.
 - Sample policies are text files; they enter the database through upload (2.1), not through `make seed`.
 
-**Open, to decide at this review**
-- No story writes to `audit_log`. Proposed: add audit entries for admin actions to 4.1's acceptance criteria.
+**Decided at the review**
+- 4.1 records each admin action in `audit_log` (no story wrote to it before).
 
 **Open, for later stories**
 - Search (3.1) must use `visible_to` and test it.

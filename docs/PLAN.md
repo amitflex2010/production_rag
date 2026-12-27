@@ -82,7 +82,7 @@ Acceptance: One command reports accuracy; at least 80% correct with the right so
 ## Sprint 4: Admin and escalation (weeks 7-8)
 
 ### 4.1 Document management screen
-Acceptance: Admin uploads, assigns departments, sees status and deletes
+Acceptance: Admin uploads, assigns departments, sees status and deletes; each admin action is recorded in the audit log with who and when
 
 ### 4.2 Unanswered questions screen
 Acceptance: Admin sees only their tenant's questions and can mark them resolved
