@@ -89,7 +89,13 @@ def mark_deleted(connection: Connection, document_id: UUID) -> bool:
         ),
         {"id": document_id},
     )
-    return result.rowcount == 1
+    if result.rowcount != 1:
+        return False
+    # Only the id and title remain.
+    connection.execute(
+        text("DELETE FROM document_departments WHERE document_id = :id"), {"id": document_id}
+    )
+    return True
 
 
 def managed(connection: Connection, document_id: UUID) -> RowMapping:

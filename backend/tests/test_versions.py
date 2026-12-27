@@ -302,6 +302,8 @@ def test_the_sweep_removes_a_deleted_documents_files_and_text(
     assert rows(admin_db, "SELECT count(*) FROM chunks") == [(2,)]
     query = "SELECT title FROM documents WHERE id = :id AND deleted_at IS NOT NULL"
     assert rows(admin_db, query, id=document) == [("a",)]  # id and title remain
+    query = "SELECT count(*) FROM document_departments WHERE document_id = :id"
+    assert rows(admin_db, query, id=document) == [(0,)]
 
 
 def test_a_file_that_cannot_be_removed_is_tried_again(
@@ -415,3 +417,15 @@ def test_a_newer_version_finishing_just_before_the_switch_is_kept(
     run(storage, older)
 
     assert current(admin_db, document) == newer[1]
+
+
+def test_a_job_naming_the_wrong_tenant_removes_nothing(
+    client: TestClient, admin_db: Engine, storage: LocalStorage, queue: RecordingQueue
+) -> None:
+    document = ready_document(client, storage, queue)
+    client.delete(f"/admin/documents/{document}", headers=auth())
+    _, version_id = queue.jobs[-1]
+
+    run(storage, (UUID(OTHER_TENANT), version_id))
+
+    assert (versions(admin_db), files(storage)) == ([version_id], 1)

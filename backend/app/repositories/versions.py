@@ -25,19 +25,17 @@ class StoredChunk(Protocol):
     def content_hash(self) -> str: ...
 
 
-# A version of a deleted document, or one that a newer current version has replaced. It is
-# never processed or sent anywhere again. Uses the alias v for the version.
-_REMOVABLE = (
-    "EXISTS (SELECT 1 FROM documents d LEFT JOIN document_versions c "
-    "ON c.tenant_id = d.tenant_id AND c.id = d.current_version_id "
-    "WHERE d.tenant_id = v.tenant_id AND d.id = v.document_id "
-    "AND (d.deleted_at IS NOT NULL OR c.created_at > v.created_at))"
-)
-
-
 def removable_file(connection: Connection, version_id: UUID) -> str | None:
-    """The storage key, if the version is to be removed."""
-    query = text(f"SELECT v.storage_key FROM document_versions v WHERE v.id = :id AND {_REMOVABLE}")
+    """The storage key, if the version is to be removed: its document is deleted, or a newer
+    version is current. Such a version is never processed or sent anywhere again.
+    """
+    query = text(
+        "SELECT v.storage_key FROM document_versions v WHERE v.id = :id AND EXISTS "
+        "(SELECT 1 FROM documents d LEFT JOIN document_versions c "
+        "ON c.tenant_id = d.tenant_id AND c.id = d.current_version_id "
+        "WHERE d.tenant_id = v.tenant_id AND d.id = v.document_id "
+        "AND (d.deleted_at IS NOT NULL OR c.created_at > v.created_at))"
+    )
     return connection.execute(query, {"id": version_id}).scalar_one_or_none()
 
 
@@ -114,13 +112,12 @@ def renew(connection: Connection, version_id: UUID, attempt: int) -> bool:
     """
     result = connection.execute(
         text(
-            "UPDATE document_versions v SET updated_at = now() "
-            "WHERE v.id = :id AND v.status = 'processing' AND v.attempts = :attempt "
-            f"AND NOT {_REMOVABLE}"
+            "UPDATE document_versions SET updated_at = now() "
+            "WHERE id = :id AND status = 'processing' AND attempts = :attempt"
         ),
         {"id": version_id, "attempt": attempt},
     )
-    return result.rowcount == 1
+    return result.rowcount == 1 and removable_file(connection, version_id) is None
 
 
 def postpone(connection: Connection, version_id: UUID, attempt: int, reason: str) -> None:
