@@ -16,7 +16,7 @@ Status: Not started | In progress | Blocked | Done
 | 1.5 | Sample policies and 50 test questions | Done | 2026-12-27 | db2f78e | Merged by PR #9 (24788b8). Two invented companies with HR and IT policies; 50 questions with expected answers and sources; make seed loads tenants and departments; 200 backend tests pass. |
 | 2.1 | Document upload | Done | 2026-12-27 | 6ea3dc2, 34212e3 | Merged by PR #10 (ad25e61). Admins upload PDF, Word and text up to 20 MB; sign-in is checked before the file is read; files on a volume, versions queued until 2.2; make upload-samples loads the 24 policies; 242 backend tests pass. |
 | 2.2 | Background processing | Done | 2026-12-27 | c6171c0, 9eca8d5 | Merged by PR #11 (9cf7d5a). A worker processes uploads; 4 attempts, then failed with a safe reason; waiting and stalled versions are queued again; ready means the file was checked, not searchable; 265 backend tests pass. |
-| 2.3 | Parsing and chunking | In progress | 2026-12-27 | e00ea11 | On branch story/2.3, awaiting review. PDF, Word and text are parsed in a limited process and cut into chunks with heading and page; unreadable files fail at once; existing files are processed again; 318 backend tests pass. |
+| 2.3 | Parsing and chunking | In progress | 2026-12-27 | e00ea11, 1a9699f | On branch story/2.3, awaiting review. PDF, Word and text are parsed in a limited process and cut into chunks with heading and page; unreadable files fail at once; existing files are processed again; 320 backend tests pass. |
 | 2.4 | Embeddings | Not started | | | |
 | 2.5 | Versions and deletion | Not started | | | |
 | 3.1 | Hybrid search | Not started | | | |
