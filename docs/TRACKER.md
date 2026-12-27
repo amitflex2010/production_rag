@@ -14,7 +14,7 @@ Status: Not started | In progress | Blocked | Done
 | 1.3 | Sign-in with Keycloak | Done | 2026-12-26 | ffd7432, 10f39bc | Merged by PR #7 (0cc23ab). Bad or missing tokens get 401; tenant and departments come from the token; verified against a real Keycloak; 110 backend tests pass. |
 | 1.4 | Roles and department permissions | Done | 2026-12-26 | ccc9d4d, 4131e19 | Merged by PR #8 (20ce11e). Users see only their departments' documents; non-admins get 403; the API connects as app_rw with the token's tenant; 134 backend tests pass. |
 | 1.5 | Sample policies and 50 test questions | Done | 2026-12-27 | db2f78e | Merged by PR #9 (24788b8). Two invented companies with HR and IT policies; 50 questions with expected answers and sources; make seed loads tenants and departments; 200 backend tests pass. |
-| 2.1 | Document upload | In progress | 2026-12-27 | | On branch story/2.1, awaiting review. Admins upload PDF, Word and text up to 20 MB; sign-in is checked before the file is read; files on a volume, versions queued until 2.2; make upload-samples loads the 24 policies; 238 backend tests pass. |
+| 2.1 | Document upload | In progress | 2026-12-27 | 6ea3dc2 | On branch story/2.1, awaiting review. Admins upload PDF, Word and text up to 20 MB; sign-in is checked before the file is read; files on a volume, versions queued until 2.2; make upload-samples loads the 24 policies; 238 backend tests pass. |
 | 2.2 | Background processing | Not started | | | |
 | 2.3 | Parsing and chunking | Not started | | | |
 | 2.4 | Embeddings | Not started | | | |
