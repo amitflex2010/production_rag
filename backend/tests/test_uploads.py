@@ -246,10 +246,12 @@ def call_app(
     return sent[0]["status"], read
 
 
-@pytest.mark.parametrize(("headers", "status"), [({}, 401), (auth(roles=["employee"]), 403)])
+@pytest.mark.parametrize(("claims", "status"), [(None, 401), ({"roles": ["employee"]}, 403)])
 def test_nothing_is_read_from_a_caller_who_may_not_upload(
-    client: TestClient, headers: dict[str, str], status: int
+    client: TestClient, claims: dict[str, Any] | None, status: int
 ) -> None:
+    headers = {} if claims is None else auth(**claims)
+
     assert call_app(headers, body_chunks=100) == (status, 0)
 
 
@@ -372,10 +374,11 @@ def test_a_storage_failure_leaves_no_rows(
     nothing_was_kept(admin_db, files, document_count(world))
 
 
-@pytest.mark.parametrize(("headers", "status"), [({}, 401), (auth(roles=["employee"]), 403)])
+@pytest.mark.parametrize(("claims", "status"), [(None, 401), ({"roles": ["employee"]}, 403)])
 def test_a_new_version_is_not_read_from_a_caller_who_may_not_upload(
-    client: TestClient, headers: dict[str, str], status: int
+    client: TestClient, claims: dict[str, Any] | None, status: int
 ) -> None:
+    headers = {} if claims is None else auth(**claims)
     path = f"/admin/documents/{uuid4()}/versions"
 
     assert call_app(headers, body_chunks=100, path=path) == (status, 0)

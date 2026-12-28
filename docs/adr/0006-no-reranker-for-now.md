@@ -22,5 +22,6 @@ image to scan, a timeout with a fallback, and time on every answer. These questi
 Nothing new to run or keep up to date. The evidence is weak: the document set is small and the questions were
 written together with the policies, so this does not show that real documents will never need a reranker.
 
-Revisit if story 3.6 misses its accuracy target because the right passage was not in the top 5, or if real pilot
+Revisit if story 3.6 misses its accuracy target because the right passage was not among the
+passages sent to the answer model, or if real pilot
 documents miss the top 5 target.

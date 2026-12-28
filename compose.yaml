@@ -99,6 +99,12 @@ services:
       DB_PASSWORD: ${HELPDESK_APP_DB_PASSWORD:?set HELPDESK_APP_DB_PASSWORD in .env}
       STORAGE_PATH: /data/documents
       QUEUE_URL: redis://redis:6379/0
+      # The API embeds questions and asks the answer model. Empty: questions get an error.
+      EMBEDDING_API_KEY: ${HELPDESK_OPENAI_API_KEY:-}
+      # Someone is waiting, so give up sooner than the worker does.
+      EMBEDDING_TIMEOUT_SECONDS: "10"
+      EMBEDDING_RETRIES: "1"
+      ANSWER_API_KEY: ${HELPDESK_OPENAI_API_KEY:-}
       AUTH_ISSUER: http://127.0.0.1:8080/realms/helpdesk
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
@@ -138,7 +144,7 @@ services:
       DB_PASSWORD: ${HELPDESK_APP_DB_PASSWORD:?set HELPDESK_APP_DB_PASSWORD in .env}
       STORAGE_PATH: /data/documents
       QUEUE_URL: redis://redis:6379/0
-      # Only the worker gets the key. Empty: the stack runs and uploads wait.
+      # Empty: the stack runs and uploads wait.
       EMBEDDING_API_KEY: ${HELPDESK_OPENAI_API_KEY:-}
     volumes:
       - documents-data:/data/documents
