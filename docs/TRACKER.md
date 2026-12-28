@@ -18,8 +18,8 @@ Status: Not started | In progress | Blocked | Done
 | 2.2 | Background processing | Done | 2026-12-27 | c6171c0, 9eca8d5 | Merged by PR #11 (9cf7d5a). A worker processes uploads; 4 attempts, then failed with a safe reason; waiting and stalled versions are queued again; ready means the file was checked, not searchable; 265 backend tests pass. |
 | 2.3 | Parsing and chunking | Done | 2026-12-27 | e00ea11, 1a9699f | Merged by PR #12 (ac86a03). PDF, Word and text are parsed in a limited process and cut into chunks with heading and page; unreadable files fail at once; existing files are processed again; 320 backend tests pass. |
 | 2.4 | Embeddings | Done | 2026-12-27 | c3ee200, 8743e6b | Merged by PR #13 (58ba67b). Each chunk is embedded with text-embedding-3-small; vectors are reused within a tenant; ready now means embedded and current; OpenAI problems leave files waiting instead of failing them; 352 backend tests pass; checked once against OpenAI: 174 vectors for the 24 policies, nothing sent again on reprocessing. |
-| 2.5 | Versions and deletion | In progress | 2026-12-27 | 09b4295, f3393ef | On branch story/2.5, awaiting review in PR #14. New versions switch in one step when ready; deletion is permanent; the worker removes deleted and replaced versions; 374 backend tests pass; checked once on a full stack with OpenAI: an updated policy sent one request, a deleted one was gone at once and then removed. |
-| 3.1 | Hybrid search | Not started | | | |
+| 2.5 | Versions and deletion | Done | 2026-12-27 | 09b4295, f3393ef | Merged by PR #14 (985848d). New versions switch in one step when ready; deletion is permanent; the worker removes deleted and replaced versions; 374 backend tests pass; checked once on a full stack with OpenAI: an updated policy sent one request, a deleted one was gone at once and then removed. |
+| 3.1 | Hybrid search | In progress | 2026-12-28 | f076485, 8761595 | On branch story/3.1, awaiting review in PR #15. Meaning and keyword search, merged; expected section in the top 20 for 36 of 36 answerable questions and top 5 for 35; no hidden fact returned; 399 backend tests pass; upgrading from main embedded nothing again, and live search gave the same figures. |
 | 3.2 | Reranking | Not started | | | |
 | 3.3 | Cited answers and refusal | Not started | | | |
 | 3.4 | Chat screen and follow-ups | Not started | | | |
@@ -88,12 +88,14 @@ Status: Not started | In progress | Blocked | Done
 - 4.1 records each admin action in `audit_log` (no story wrote to it before).
 
 **Open, for later stories**
-- Search (3.1) must use `visible_to` and test it.
-- The `search` column covers chunk text only, not headings (3.1).
+- Meaning search alone does better than the merged ranking in the top 5 (36 against 35 of 36); check this in 3.2.
+- The 3.2 target (85% in the top 5, 31 of 36) is already met without a reranker; decide in 3.2 whether to add one.
+- Search has no endpoint yet. The API will need the OpenAI key and a shorter timeout than the worker (3.3).
+- Under row-level security PostgreSQL does not use the keyword index for `app_rw` (checked with EXPLAIN); measure in 5.3.
+- A filtered vector search stops after pgvector's default 20,000 rows scanned; measure in 5.3.
 - Word parsing skips unaccepted tracked insertions and content controls (checked); text boxes and footnotes are probably skipped too (not checked). PDF headings are a best guess.
 - Nothing creates `users` rows from sign-ins yet; needed by 3.4.
 - While OpenAI is unavailable every waiting file is parsed again each minute, and nothing alerts anyone (5.1).
-- A failed or waiting version keeps its chunks; search must read current versions only (3.1).
 - Deleting and replacing documents must be in the audit log (4.1).
 - A batch already on its way to OpenAI when a document is deleted cannot be recalled.
 - A version whose file can never be deleted is retried each minute with only a log warning (5.1).
@@ -110,7 +112,7 @@ Status: Not started | In progress | Blocked | Done
 
 ### Sprint 2: Ingestion (2026-12-27)
 
-**Done:** 2.1 to 2.4 are merged (PRs #10 to #13). 2.5 awaits review in PR #14; the sprint is complete when it merges.
+**Done:** 2.1 to 2.4 are merged (PRs #10 to #13). 2.5 merged by PR #14; Sprint 2 is complete.
 
 **Carried over:** nothing.
 
