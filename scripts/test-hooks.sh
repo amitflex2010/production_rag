@@ -123,6 +123,6 @@ blocked "a scanner that receives nothing" "commit blocked" \
 
 echo "clean once more" > other.txt
 git add other.txt
-blocked "Docker cannot be reached" "ocker" env DOCKER_HOST=tcp://127.0.0.1:1 git commit -m clean
+blocked "Docker cannot be reached" "connect" env DOCKER_HOST=tcp://127.0.0.1:1 git commit -m clean
 
 exit "$failed"
