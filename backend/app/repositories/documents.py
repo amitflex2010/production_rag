@@ -19,7 +19,12 @@ from sqlalchemy import (
 )
 
 documents = table(
-    "documents", column("tenant_id"), column("id"), column("title"), column("deleted_at")
+    "documents",
+    column("tenant_id"),
+    column("id"),
+    column("title"),
+    column("deleted_at"),
+    column("current_version_id"),
 )
 document_departments = table(
     "document_departments", column("tenant_id"), column("document_id"), column("department_id")
