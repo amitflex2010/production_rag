@@ -1,6 +1,7 @@
 """Acceptance for story 3.3: every answer cites retrieved passages; unsupported questions get
 "I don't know". The model here is a stand-in that replies whatever a case needs."""
 
+import json
 import logging
 from collections.abc import Iterator, Sequence
 from typing import Any
@@ -221,3 +222,58 @@ def test_neither_question_nor_answer_is_logged(
 
     assert "secretquestion" not in caplog.text and "secretanswer" not in caplog.text
     assert "could not be reached" in caplog.text
+
+
+def stream(client: TestClient, question: str = "alpha?", **claims: Any) -> Any:
+    headers = {"Authorization": f"Bearer {token(**claims)}"}
+    return client.post("/questions/stream", json={"question": question}, headers=headers)
+
+
+def lines(response: Any) -> list[dict[str, Any]]:
+    assert response.status_code == 200, response.text
+    return [json.loads(line) for line in response.text.splitlines()]
+
+
+def test_the_checked_answer_is_streamed_in_pieces_then_its_sources(
+    client: TestClient,
+    model: Model,
+    admin_db: Engine,  # noqa: F811
+) -> None:
+    add(admin_db, "Leave", heading="Entitlement")
+    model.reply = ModelReply(answered=True, answer="You get  25 days.\nEach year.", citations=[1])
+
+    response = stream(client)
+    *pieces, done = lines(response)
+
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    assert len(pieces) > 1 and {p["type"] for p in pieces} == {"text"}
+    assert "".join(p["text"] for p in pieces) == "You get  25 days.\nEach year."
+    assert done["type"] == "done" and done["answered"] is True
+    assert [s["title"] for s in done["sources"]] == ["Leave"]
+
+
+def test_an_unsupported_reply_never_reaches_the_stream(
+    client: TestClient,
+    model: Model,
+    admin_db: Engine,  # noqa: F811
+) -> None:
+    add(admin_db, "Leave")
+    model.reply = ModelReply(answered=True, answer="Invented text.", citations=[7])
+
+    *pieces, done = lines(stream(client))
+
+    assert "".join(p["text"] for p in pieces) == REFUSAL
+    assert done == {"type": "done", "answered": False, "sources": []}
+
+
+def test_a_streamed_question_fails_before_anything_is_sent(
+    client: TestClient,
+    model: Model,
+    admin_db: Engine,  # noqa: F811
+) -> None:
+    add(admin_db, "Leave")
+    model.failure = AnswerUnavailable("no")
+
+    assert stream(client).status_code == 503
+    assert stream(client, "").status_code == 422
+    assert client.post("/questions/stream", json={"question": "alpha?"}).status_code == 401

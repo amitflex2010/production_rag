@@ -1,12 +1,216 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
+import type { Auth, Session } from "./auth";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const SOURCE = { document_id: "d1", title: "Annual leave", heading: "Entitlement", page: null };
+const DOCUMENT = {
+  id: "d1",
+  title: "Annual leave",
+  sections: [
+    { heading: "Entitlement", page: null, text: "You get 25 days." },
+    { heading: "Carry over", page: null, text: "Five days carry over." },
+  ],
+};
+
+function fakeAuth(signedIn = true) {
+  const session: Session | null = signedIn ? { token: "t0ken", name: "hr.user" } : null;
+  return {
+    start: vi.fn(() => Promise.resolve(session)),
+    session: vi.fn(() => Promise.resolve(session)),
+    signIn: vi.fn(() => Promise.resolve()),
+    signOut: vi.fn(() => Promise.resolve()),
+  } satisfies Auth;
+}
+
+// The reply arrives in awkward pieces: a line, and even a character, can be cut in two.
+function stream(events: object[]): Response {
+  const bytes = new TextEncoder().encode(events.map((e) => JSON.stringify(e) + "\n").join(""));
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let at = 0; at < bytes.length; at += 7) controller.enqueue(bytes.slice(at, at + 7));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200 });
+}
+
+function answer(text: string, sources: object[] = [SOURCE]): Response {
+  return stream([
+    { type: "text", text },
+    { type: "done", answered: sources.length > 0, sources },
+  ]);
+}
+
+function replies(...responses: Response[]) {
+  const fetch = vi.fn<typeof window.fetch>(() => {
+    const next = responses.shift();
+    return next ? Promise.resolve(next) : Promise.reject(new Error("no reply left"));
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+async function ask(question: string) {
+  fireEvent.change(await screen.findByLabelText("Your question"), { target: { value: question } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+}
 
 test("shows the assistant heading", () => {
-  render(<App />);
+  render(<App auth={fakeAuth()} />);
 
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Helpdesk assistant");
+});
+
+test("someone signed out is offered sign-in and no question box", async () => {
+  const auth = fakeAuth(false);
+  render(<App auth={auth} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+
+  expect(auth.signIn).toHaveBeenCalledOnce();
+  expect(screen.queryByLabelText("Your question")).toBeNull();
+});
+
+test("a question is sent with the token and the streamed answer is shown with sources", async () => {
+  const fetch = replies(
+    stream([
+      { type: "text", text: "You get " },
+      { type: "text", text: "25 days — each year." },
+      { type: "done", answered: true, sources: [SOURCE] },
+    ]),
+  );
+  render(<App auth={fakeAuth()} />);
+
+  await ask("How much holiday?");
+
+  await screen.findByText("You get 25 days — each year.");
+  expect(await screen.findByRole("button", { name: "Annual leave — Entitlement" })).toBeTruthy();
+  const [url, init] = fetch.mock.calls[0] ?? [];
+  expect(url).toBe("/api/questions/stream");
+  expect(init?.body).toBe(JSON.stringify({ question: "How much holiday?" }));
+  expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer t0ken");
+});
+
+test("opening a source shows the document and marks the cited section", async () => {
+  const fetch = replies(answer("25 days."), Response.json(DOCUMENT));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Annual leave — Entitlement" }));
+
+  await screen.findByText("Five days carry over.");
+  expect(fetch.mock.calls[1]?.[0]).toBe("/api/documents/d1/text");
+  expect(screen.getByText("You get 25 days.").closest("section")?.getAttribute("aria-current")).toBe(
+    "true",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByText("Five days carry over.")).toBeNull();
+});
+
+test("opening a source moves to the document, which is below the answers", async () => {
+  replies(answer("25 days."), Response.json(DOCUMENT));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Annual leave — Entitlement" }));
+
+  // Focusing scrolls there, and tells a screen reader that something opened.
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Annual leave" }));
+  });
+});
+
+test("choosing the open source again moves back to it", async () => {
+  replies(answer("25 days."), Response.json(DOCUMENT), Response.json(DOCUMENT));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+  const source = await screen.findByRole("button", { name: "Annual leave — Entitlement" });
+  fireEvent.click(source);
+  await screen.findByText("Five days carry over.");
+  screen.getByLabelText("Your question").focus();
+
+  fireEvent.click(source);
+
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Annual leave" }));
+  });
+});
+
+test("a source that may no longer be opened says so", async () => {
+  replies(answer("25 days."), new Response("{}", { status: 404 }));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Annual leave — Entitlement" }));
+
+  await screen.findByText("This document is no longer available.");
+});
+
+test("scripts and markup in answers and documents stay plain text", async () => {
+  const payload = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
+  const link = "[click](javascript:alert(3))";
+  replies(
+    answer(`${payload} ${link}`, [{ ...SOURCE, title: payload }]),
+    Response.json({
+      id: "d1",
+      title: payload,
+      sections: [{ heading: payload, page: null, text: link }],
+    }),
+  );
+  const { container } = render(<App auth={fakeAuth()} />);
+  await ask(payload);
+
+  fireEvent.click(await screen.findByRole("button", { name: `${payload} — Entitlement` }));
+  await screen.findByRole("button", { name: "Close" });
+
+  expect(container.querySelector("img, script, a, iframe")).toBeNull();
+  expect(container.textContent).toContain(link);
+});
+
+test("an outage is reported and another question can be asked", async () => {
+  replies(new Response("{}", { status: 503 }), answer("Yes."));
+  render(<App auth={fakeAuth()} />);
+  await ask("First?");
+  await screen.findByText("Answers are temporarily unavailable. Please try again.");
+
+  await ask("Second?");
+
+  await screen.findByText("Yes.");
+});
+
+test("a reply that breaks off is not presented as a whole answer", async () => {
+  replies(stream([{ type: "text", text: "You get" }]));
+  render(<App auth={fakeAuth()} />);
+
+  await ask("How much holiday?");
+
+  await screen.findByText("Something went wrong. Please try again.");
+});
+
+test("an ended sign-in leads back to the sign-in button", async () => {
+  replies(new Response("{}", { status: 401 }));
+  render(<App auth={fakeAuth()} />);
+
+  await ask("How much holiday?");
+
+  await screen.findByRole("button", { name: "Sign in" });
+  expect(screen.getByText("Your sign-in has ended. Please sign in again.")).toBeTruthy();
+});
+
+test("signing out is passed to the identity provider", async () => {
+  const auth = fakeAuth();
+  render(<App auth={auth} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+
+  await waitFor(() => {
+    expect(auth.signOut).toHaveBeenCalledOnce();
+  });
 });

@@ -26,6 +26,7 @@ from app.services.documents import (
     Document,
     DocumentNotFound,
     DocumentService,
+    DocumentText,
     EmptyFile,
     ManagedDocument,
     TenantNotSetUp,
@@ -73,6 +74,16 @@ def list_documents(principal: CurrentPrincipal, service: Service) -> list[Docume
 def get_document(document_id: UUID, principal: CurrentPrincipal, service: Service) -> Document:
     try:
         return service.get_for(principal, document_id)
+    except DocumentNotFound:
+        raise not_found() from None
+
+
+@router.get("/{document_id}/text")
+def get_document_text(
+    document_id: UUID, principal: CurrentPrincipal, service: Service
+) -> DocumentText:
+    try:
+        return service.text_for(principal, document_id)
     except DocumentNotFound:
         raise not_found() from None
 

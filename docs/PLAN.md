@@ -73,8 +73,11 @@ Acceptance: Expected source in the top 5 for 85% of answerable questions
 ### 3.3 Cited answers and refusal
 Acceptance: Every answer cites retrieved passages; unsupported questions get "I don't know"
 
-### 3.4 Chat screen and follow-ups
-Acceptance: Answers stream, sources open, follow-up questions work
+### 3.4a Chat screen (3.4 split in two, 2026-12-28)
+Acceptance: A user signs in from the browser; answers stream; sources open
+
+### 3.4b Follow-ups and saved conversations
+Acceptance: Follow-up questions work; a conversation is readable only by its owner
 
 ### 3.5 AI guardrails and rate limits
 Acceptance: Planted instructions in documents are ignored; excess requests get 429

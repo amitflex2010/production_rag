@@ -1,6 +1,7 @@
 """Who may see and manage which documents. The tenant always comes from the principal."""
 
 import logging
+import re
 from pathlib import PurePosixPath
 from typing import IO
 from uuid import UUID, uuid4
@@ -13,6 +14,7 @@ from app.repositories.queue import JobQueue
 from app.repositories.storage import FileStorage
 from app.repositories.tenant import tenant_transaction
 from app.services.auth import Principal
+from app.services.chunking import OVERLAP_WORDS
 from app.services.file_types import content_type_of
 
 logger = logging.getLogger(__name__)
@@ -48,6 +50,37 @@ class UnknownDepartment(Exception):
     pass
 
 
+# A heading, a page and some text.
+Part = tuple[str | None, int | None, str]
+
+
+class TextSection(BaseModel):
+    heading: str | None
+    page: int | None
+    text: str
+
+
+class DocumentText(BaseModel):
+    id: UUID
+    title: str
+    sections: list[TextSection]
+
+
+def joined(pieces: list[Part]) -> list[Part]:
+    """Puts the chunks of a long section back together, without the words they share."""
+    sections: list[Part] = []
+    previous = ""
+    for heading, page, content in pieces:
+        words = [match.start() for match in re.finditer(r"\S{1,20}", previous)]
+        tail = previous[words[-OVERLAP_WORDS] :] if len(words) > OVERLAP_WORDS else ""
+        if tail and sections[-1][0] == heading and content.startswith(tail):
+            sections[-1] = (heading, sections[-1][1], sections[-1][2] + content[len(tail) :])
+        else:
+            sections.append((heading, page, content))
+        previous = content
+    return sections
+
+
 class DocumentService:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
@@ -63,6 +96,18 @@ class DocumentService:
         if row is None:
             raise DocumentNotFound
         return Document.model_validate(dict(row))
+
+    def text_for(self, principal: Principal, document_id: UUID) -> DocumentText:
+        with tenant_transaction(self._engine, principal.tenant_id) as connection:
+            rows = repository.current_text(connection, document_id, principal.departments)
+        if not rows:
+            raise DocumentNotFound
+        parts = joined([(r["heading"], r["page"], r["content"]) for r in rows])
+        return DocumentText(
+            id=document_id,
+            title=rows[0]["title"],
+            sections=[TextSection(heading=h, page=p, text=t) for h, p, t in parts],
+        )
 
     def list_all(self, admin: Principal) -> list[ManagedDocument]:
         with tenant_transaction(self._engine, admin.tenant_id) as connection:
