@@ -26,7 +26,7 @@ Acceptance: CLAUDE.md, tracker and decision record template are committed
 Acceptance: A pull request to main runs `make check` and `make security`, and a failure shows on the pull request
 
 ### 0.6 Secret-check hook fix (added after 3.1)
-Acceptance: A secret is blocked however it is committed; a scan that receives no files blocks the commit
+Acceptance: A secret is blocked when staged, with `commit -a`, with `commit <file>` and in a worktree; a scan that receives no files blocks the commit
 
 ## Sprint 1: Foundation (weeks 1-2)
 

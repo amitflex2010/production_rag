@@ -82,8 +82,9 @@ Keycloak has no volume, so `down` also discards its data. The sample realm is lo
 
     make hooks
 
-Turns on the commit hook, which blocks secrets. It needs Docker running. Every file in a commit is scanned in
-full, and the commit is blocked if the files cannot be scanned.
+Turns on the commit hook, which blocks secrets. It needs Docker running. Changed files are scanned whole, and
+the commit is blocked if they cannot be handed to the scanner. The scanner skips some kinds of file, including
+`package-lock.json`, images, archives and PDFs, so a secret in one of those is not caught.
 
 ## Security checks
 

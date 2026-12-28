@@ -120,4 +120,9 @@ git add other.txt
 blocked "a scanner that receives nothing" "commit blocked" \
   env PATH="$work/shim:$PATH" git commit -m clean
 
+
+echo "clean once more" > other.txt
+git add other.txt
+blocked "Docker cannot be reached" "ocker" env DOCKER_HOST=tcp://127.0.0.1:1 git commit -m clean
+
 exit "$failed"
