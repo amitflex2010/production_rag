@@ -82,7 +82,9 @@ Keycloak has no volume, so `down` also discards its data. The sample realm is lo
 
     make hooks
 
-Turns on the commit hook, which blocks secrets. It needs Docker running.
+Turns on the commit hook, which blocks secrets. It needs Docker running. Changed files are scanned whole, and
+the commit is blocked if they cannot be handed to the scanner. The scanner skips some kinds of file, including
+`package-lock.json`, images, archives and PDFs, so a secret in one of those is not caught.
 
 ## Security checks
 
@@ -91,7 +93,8 @@ Turns on the commit hook, which blocks secrets. It needs Docker running.
 Scans for secrets, vulnerable dependencies, code issues and vulnerable images. Image scans print every high or
 critical finding and fail on those that have a fix. Dependency and code scans fail on their findings.
 To pick up newer OS fixes, rebuild with `docker compose build --no-cache --pull`.
-`make test-hooks` proves the commit hook blocks a planted secret.
+`make test-hooks` proves the commit hook blocks a planted secret, also with `commit -a`, `commit <file>` and in
+a worktree.
 
 ## Continuous integration
 

@@ -1,7 +1,28 @@
 #!/bin/sh
-# Blocks commits that contain secrets. If Docker is not running, the commit is blocked too.
+# Blocks commits that contain secrets. If the files cannot be scanned, the commit is blocked too.
 # Gitleaks 8.30.1, pinned by digest.
-root=$(git rev-parse --show-toplevel) || exit 1
-MSYS_NO_PATHCONV=1 exec docker run --rm -v "$root:/repo:ro" \
+#
+# Git on this machine picks the files, because the scanner's container cannot see the temporary
+# index of "commit -a" or "commit <file>", or the git folder of a worktree.
+set -eu
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+git diff --cached --name-only --diff-filter=ACMRT -z > "$tmp/names"
+count=$(tr -cd '\0' < "$tmp/names" | wc -c)
+[ "$count" -ne 0 ] || exit 0
+mkdir "$tmp/files"
+git checkout-index -z --stdin --prefix="$tmp/files/" < "$tmp/names"
+
+folder=$tmp/files
+if command -v cygpath > /dev/null; then folder=$(cygpath -m "$folder"); fi
+
+# Whole files are scanned. Counting them first stops an empty mount passing as clean.
+MSYS_NO_PATHCONV=1 docker run --rm -v "$folder:/scan:ro" --entrypoint sh \
   ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
-  git --pre-commit --staged --redact --no-banner /repo
+  -c 'found=$(find /scan ! -type d | wc -l)
+      if [ "$found" -ne "$1" ]; then
+        echo "secret check: the scanner received $found of $1 files; commit blocked"
+        exit 1
+      fi
+      exec gitleaks dir --redact --no-banner /scan' sh "$count"
