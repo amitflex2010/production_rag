@@ -54,7 +54,8 @@ CREATE TABLE chunks (
   tenant_id uuid NOT NULL, id uuid NOT NULL, version_id uuid NOT NULL, position int NOT NULL,
   heading text, page int, content text NOT NULL, content_hash text NOT NULL,
   embedding vector(1536), embedding_model text, -- set together (CHECK); filled before a version is ready
-  search tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,
+  search tsvector GENERATED ALWAYS AS (setweight(to_tsvector('english', coalesce(heading, '')), 'A')
+    || setweight(to_tsvector('english', content), 'B')) STORED,
   PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, version_id, position),
   FOREIGN KEY (tenant_id, version_id) REFERENCES document_versions ON DELETE CASCADE);
 CREATE INDEX ON chunks USING hnsw (embedding vector_cosine_ops);

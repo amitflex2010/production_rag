@@ -57,6 +57,17 @@ cannot be recalled. There is no version history.
 The worker also looks for waiting versions every minute, so a restart of Redis loses nothing. A version
 whose worker died is taken up again after 10 minutes.
 
+## Search
+
+Search combines meaning (vectors) and keywords over the current versions of the documents the asker's
+departments may see. It has no endpoint yet; answers will use it (story 3.3).
+
+- `make eval-search` measures it on the 50 sample questions, after `make upload-samples`. It sends the
+  questions to OpenAI.
+- `make check` tests the same target without a key, using vectors recorded in
+  `backend/tests/fixtures/sample_vectors.bin`. Run `make record-vectors` after changing the samples or the
+  chunking.
+
 ## Sample data
 
 `backend/samples/` holds invented HR and IT policies for two companies, and 50 test questions with their
