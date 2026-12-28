@@ -1,5 +1,6 @@
 """Acceptance for stories 3.1 and 3.2: the expected source is in the top 20 for 90% of
-answerable questions and in the top 5 for 85%. Real vectors, recorded once by app.record_vectors, so no key is needed here."""
+answerable questions and in the top 5 for 85%. Real vectors,
+recorded once by app.record_vectors, so no key is needed here."""
 
 import io
 from collections.abc import Iterator, Sequence
