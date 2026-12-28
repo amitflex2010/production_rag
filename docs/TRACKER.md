@@ -104,6 +104,7 @@ Status: Not started | In progress | Blocked | Done
 - Empty folders stay on the documents volume after removal.
 - Embedding cost is not recorded yet (5.1).
 - JSON request bodies are read before the sign-in check, so `PUT /admin/documents/{id}/departments` accepts any size from anyone; limit it in 3.5. `POST /questions` (3.3) is the same.
+- The web server limits request bodies to 1 MB (nginx default): 4.1 must raise it for uploads through the web app.
 - No browser sign-in yet (3.4). Done in 3.4a. `/docs` and `/openapi.json` are open (settle by 5.4).
 - PostgreSQL error messages can still quote a value; log masking is 5.1.
 - The development sign-in client and sample users must never be deployed (5.6).

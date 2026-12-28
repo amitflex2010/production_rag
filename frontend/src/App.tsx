@@ -100,6 +100,8 @@ export function App({ auth }: { auth: Auth }) {
   }
 
   async function open(source: Source) {
+    // Already open: the effect below will not run again.
+    openedHeading.current?.focus();
     setOpened({ source });
     try {
       const document = await documentText(await token(), source.document_id);
