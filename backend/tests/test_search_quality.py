@@ -21,6 +21,7 @@ from app.services.processing import process
 from app.services.recorded_vectors import digest, load
 from app.services.search import SearchService
 from app.services.search_eval import Report, evaluate
+from app.settings import EmbeddingSettings
 from tests.samples import SAMPLES, documents
 from tests.samples import load as load_sample
 
@@ -53,6 +54,7 @@ def test_the_recording_covers_the_current_samples() -> None:
     missing = [t for t in sample_texts(SAMPLES) if digest(t) not in recorded.vectors]
 
     assert not missing, f"{len(missing)} texts have no vector. {HOW_TO}"
+    assert recorded.model == EmbeddingSettings().model, f"Recorded with another model. {HOW_TO}"
 
 
 @pytest.fixture(scope="module")

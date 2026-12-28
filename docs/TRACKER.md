@@ -89,6 +89,7 @@ Status: Not started | In progress | Blocked | Done
 
 **Open, for later stories**
 - Meaning search alone does better than the merged ranking in the top 5 (36 against 35 of 36); check this in 3.2.
+- The 3.2 target (85% in the top 5, 31 of 36) is already met without a reranker; decide in 3.2 whether to add one.
 - Search has no endpoint yet. The API will need the OpenAI key and a shorter timeout than the worker (3.3).
 - Under row-level security PostgreSQL does not use the keyword index for `app_rw` (checked with EXPLAIN); measure in 5.3.
 - A filtered vector search stops after pgvector's default 20,000 rows scanned; measure in 5.3.

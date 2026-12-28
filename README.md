@@ -62,7 +62,7 @@ whose worker died is taken up again after 10 minutes.
 Search combines meaning (vectors) and keywords over the current versions of the documents the asker's
 departments may see. It has no endpoint yet; answers will use it (story 3.3).
 
-- `make eval-search` measures it on the 50 sample questions, after `make upload-samples`. It sends the
+- `make eval-search` measures it on 45 of the 50 sample questions (not the 5 unanswerable ones), after `make upload-samples`. It sends the
   questions to OpenAI.
 - `make check` tests the same target without a key, using vectors recorded in
   `backend/tests/fixtures/sample_vectors.bin`. Run `make record-vectors` after changing the samples or the
