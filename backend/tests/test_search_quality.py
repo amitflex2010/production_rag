@@ -1,5 +1,6 @@
-"""Acceptance for story 3.1: the expected source is in the top 20 for 90% of answerable
-questions. Real vectors, recorded once by app.record_vectors, so no key is needed here."""
+"""Acceptance for stories 3.1 and 3.2: the expected source is in the top 20 for 90% of
+answerable questions and in the top 5 for 85%. Real vectors,
+recorded once by app.record_vectors, so no key is needed here."""
 
 import io
 from collections.abc import Iterator, Sequence
@@ -103,6 +104,10 @@ def test_the_expected_source_is_in_the_top_20_for_90_percent(report: Report) -> 
 
     assert report.answerable == 36
     assert report.hits["combined"][20] >= 33, report.summary()
+
+
+def test_the_expected_source_is_in_the_top_5_for_85_percent(report: Report) -> None:
+    assert report.hits["combined"][5] >= 31, report.summary()
 
 
 def test_no_question_brings_back_what_its_asker_may_not_see(report: Report) -> None:

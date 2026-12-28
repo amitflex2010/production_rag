@@ -2,7 +2,7 @@
 
 ## Architecture
 One FastAPI service; a question path and background ingestion workers; PostgreSQL + pgvector with row-level security; Redis queue; files behind a storage interface; React front end.
-- Models: OpenAI GPT-6 Luna for answers, text-embedding-3-small (1,536 dimensions); open-source reranker run locally.
+- Models: OpenAI GPT-6 Luna for answers, text-embedding-3-small (1,536 dimensions); no reranker for now (ADR 0006).
 - Sign-in: OIDC, Keycloak locally.
 - Development runs on Docker Compose with no cloud. OpenAI is the only hosted service, so use sample data only.
 - Every table except tenants has tenant_id. The app role does not own tables or bypass RLS. Set context per transaction with set_config('app.tenant_id', <id>, true).

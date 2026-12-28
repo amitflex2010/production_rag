@@ -9,7 +9,7 @@ Status: Not started | In progress | Blocked | Done
 | 0.3 | Security checks and pre-commit hooks | Done | 2026-12-26 | fd222a3, 3e7d1b5 | Merged by PR #2 (b7d69d1). Planted secret blocked; make security passes with no exceptions. Image policy: print all high/critical, fail on those with a fix. |
 | 0.4 | Coding standards and tracker in the repository | Done | 2026-12-26 | 499f7b4 | Merged by PR #4 (e36bc60). |
 | 0.5 | Continuous integration with GitHub Actions | Done | 2026-12-26 | 8b2d46c | Added 2026-12-26. Merged by PR #3 (43f2827). Passing run on Linux; a deliberate type error failed it and was reverted. |
-| 0.6 | Secret-check hook fix (added after 3.1) | In progress | 2026-12-28 | a7d6d1e, ee01d88, 9bde5f2 | On branch fix/secret-hook, awaiting review in PR #16. The hook passed secrets committed with `commit -a`, `commit <file>` or in a worktree; history scan of all 81 commits found none. |
+| 0.6 | Secret-check hook fix (added after 3.1) | Done | 2026-12-28 | a7d6d1e, ee01d88, 9bde5f2 | Merged by PR #16 (8845c13). The hook passed secrets committed with `commit -a`, `commit <file>` or in a worktree; history scan of all 81 commits found none. |
 | 1.1 | Database schema and migrations | Done | 2026-12-26 | 7eed4f7 | Merged by PR #5 (d0e8e4e). Migrations run up, down and up; tenant_id required on every table except tenants; 8 backend tests pass. Compose variables renamed to HELPDESK_POSTGRES_*. |
 | 1.2 | Row-level security and database roles | Done | 2026-12-26 | 54bed0d | Merged by PR #6 (31d27fe). app_rw cannot read, change or insert another tenant's rows; queries without context fail; upgrade from a 1.1 database works; 74 backend tests pass. |
 | 1.3 | Sign-in with Keycloak | Done | 2026-12-26 | ffd7432, 10f39bc | Merged by PR #7 (0cc23ab). Bad or missing tokens get 401; tenant and departments come from the token; verified against a real Keycloak; 110 backend tests pass. |
@@ -21,7 +21,7 @@ Status: Not started | In progress | Blocked | Done
 | 2.4 | Embeddings | Done | 2026-12-27 | c3ee200, 8743e6b | Merged by PR #13 (58ba67b). Each chunk is embedded with text-embedding-3-small; vectors are reused within a tenant; ready now means embedded and current; OpenAI problems leave files waiting instead of failing them; 352 backend tests pass; checked once against OpenAI: 174 vectors for the 24 policies, nothing sent again on reprocessing. |
 | 2.5 | Versions and deletion | Done | 2026-12-27 | 09b4295, f3393ef | Merged by PR #14 (985848d). New versions switch in one step when ready; deletion is permanent; the worker removes deleted and replaced versions; 374 backend tests pass; checked once on a full stack with OpenAI: an updated policy sent one request, a deleted one was gone at once and then removed. |
 | 3.1 | Hybrid search | Done | 2026-12-28 | f076485, 8761595 | Merged by PR #15 (eaf8da0). Meaning and keyword search, merged; expected section in the top 20 for 36 of 36 answerable questions and top 5 for 35; no hidden fact returned; 399 backend tests pass; upgrading from main embedded nothing again, and live search gave the same figures. |
-| 3.2 | Reranking | Not started | | | |
+| 3.2 | Reranking | In progress | 2026-12-28 | 7d2fb75, 34efccb | No reranker added (ADR 0006): merged search already has the expected section in the top 5 for 35 of 36 (31 needed), and 34 with each asker given both departments. The quality test and make eval-search now fail below 85%. 404 backend tests pass. On branch story/3.2, awaiting review in PR #17. |
 | 3.3 | Cited answers and refusal | Not started | | | |
 | 3.4 | Chat screen and follow-ups | Not started | | | |
 | 3.5 | AI guardrails and rate limits | Not started | | | |
@@ -70,7 +70,7 @@ Status: Not started | In progress | Blocked | Done
 6. Deletion (2.5): deleting a document also removes its files and chunks; saved sources keep only the id and title.
 7. Missing storage: add the question-to-answer link in 1.1; add the rest (resolved questions, quotas, embedding cost, upload details) in the stories that need it.
 8. Streaming (3.4): check citations before showing the answer, then stream it to the screen.
-9. Reranker speed (5.3): measure it in 3.2, before the load test depends on it.
+9. Reranker speed (5.3): measure it in 3.2, before the load test depends on it. Not needed: no reranker (ADR 0006).
 
 ### Sprint 1: Foundation (2026-12-27)
 
@@ -89,8 +89,8 @@ Status: Not started | In progress | Blocked | Done
 - 4.1 records each admin action in `audit_log` (no story wrote to it before).
 
 **Open, for later stories**
-- Meaning search alone does better than the merged ranking in the top 5 (36 against 35 of 36); check this in 3.2.
-- The 3.2 target (85% in the top 5, 31 of 36) is already met without a reranker; decide in 3.2 whether to add one.
+- Meaning search alone does better than the merged ranking in the top 5 (36 against 35 of 36); check this in 3.2. Checked: kept merged; a gap this small is noise on this question set.
+- The 3.2 target (85% in the top 5, 31 of 36) is already met without a reranker; decide in 3.2 whether to add one. Decided: none for now (ADR 0006).
 - Search has no endpoint yet. The API will need the OpenAI key and a shorter timeout than the worker (3.3).
 - Under row-level security PostgreSQL does not use the keyword index for `app_rw` (checked with EXPLAIN); measure in 5.3.
 - A filtered vector search stops after pgvector's default 20,000 rows scanned; measure in 5.3.
