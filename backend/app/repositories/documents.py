@@ -62,6 +62,12 @@ def list_visible(connection: Connection, codes: list[str]) -> list[RowMapping]:
     return list(connection.execute(query).mappings())
 
 
+def visible_ids(connection: Connection, ids: list[UUID], codes: list[str]) -> set[UUID]:
+    """Which of these documents may be seen."""
+    query = select(documents.c.id).where(documents.c.id.in_(ids), visible_to(codes))
+    return set(connection.execute(query).scalars())
+
+
 def get_visible(connection: Connection, document_id: UUID, codes: list[str]) -> RowMapping | None:
     query = select(documents.c.id, documents.c.title).where(
         documents.c.id == document_id, visible_to(codes)

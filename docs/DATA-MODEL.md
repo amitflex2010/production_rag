@@ -5,6 +5,7 @@ Rules: every tenant-owned table has `tenant_id`; child rows link with `(tenant_i
 
 Access and lifecycle rules:
 - A conversation is readable only by its owner.
+- A saved answer is hidden from its owner once they may no longer see a document it cites (story 3.4b).
 - A document with no department is visible to nobody in answers. Admins manage all documents, but their answers use only their own departments.
 - Deleting a document also removes its files and chunks. Saved `sources` keep only the document id and title.
 - Deletion is permanent. The document row stays with `deleted_at` set and no current version; the worker removes its versions (story 2.5).
@@ -20,7 +21,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TABLE tenants (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 
 CREATE TABLE users (
-  tenant_id uuid NOT NULL REFERENCES tenants, id uuid NOT NULL, subject text NOT NULL, email text NOT NULL,
+  tenant_id uuid NOT NULL REFERENCES tenants, id uuid NOT NULL, subject text NOT NULL, email text, -- optional since 3.4b: sign-in gives none we need
   PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, subject));
 
 CREATE TABLE departments (

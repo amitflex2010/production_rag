@@ -2,12 +2,14 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from functools import lru_cache
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import Engine
@@ -20,6 +22,13 @@ from app.repositories.embedder import (
     EmbeddingRejected,
     EmbeddingUnavailable,
     OpenAIEmbedder,
+)
+from app.services.conversations import (
+    Conversation,
+    ConversationFailed,
+    ConversationNotFound,
+    ConversationService,
+    Summary,
 )
 from app.services.questions import Answer, QuestionService
 from app.services.search import InvalidQuestion, SearchFailed, SearchService
@@ -65,22 +74,43 @@ def get_question_service(
     return QuestionService(SearchService(engine, embedder), model)
 
 
+def get_conversation_service(
+    engine: Annotated[Engine, Depends(get_engine)],
+    questions: Annotated[QuestionService, Depends(get_question_service)],
+    model: Annotated[AnswerModel, Depends(get_answer_model)],
+) -> ConversationService:
+    return ConversationService(engine, questions, model)
+
+
+Conversations = Annotated[ConversationService, Depends(get_conversation_service)]
+
+
 class Question(BaseModel):
     # The length limit is the search service's, after spaces are collapsed.
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-@router.post("/questions")
-def ask_question(
-    body: Question,
-    principal: CurrentPrincipal,
-    service: Annotated[QuestionService, Depends(get_question_service)],
-) -> Answer:
+class StreamedQuestion(Question):
+    # None starts a new conversation.
+    conversation_id: UUID | None = None
+
+
+@contextmanager
+def _reported() -> Iterator[None]:
+    """Turns what the services raise into a status, without repeating the question."""
     try:
-        return service.ask(principal, body.question)
+        yield
     except InvalidQuestion as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
-    except (AnswerUnavailable, EmbeddingUnavailable, EmbeddingRejected, SearchFailed) as error:
+    except ConversationNotFound:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found") from None
+    except (
+        AnswerUnavailable,
+        EmbeddingUnavailable,
+        EmbeddingRejected,
+        SearchFailed,
+        ConversationFailed,
+    ) as error:
         # The embedder's messages are written for files, so only the kind of failure is logged.
         reason = str(error) if isinstance(error, AnswerUnavailable) else type(error).__name__
         logger.warning("A question could not be answered: %s", reason)
@@ -89,8 +119,42 @@ def ask_question(
         ) from None
 
 
-async def _streamed(answer: Answer) -> AsyncIterator[str]:
-    """One JSON object per line: the text in pieces, then what it rests on."""
+@router.post("/questions")
+def ask_question(
+    body: Question,
+    principal: CurrentPrincipal,
+    service: Annotated[QuestionService, Depends(get_question_service)],
+) -> Answer:
+    """One question on its own: nothing is saved."""
+    with _reported():
+        return service.ask(principal, body.question)
+
+
+@router.get("/conversations")
+def list_conversations(
+    principal: CurrentPrincipal, service: Conversations, response: Response
+) -> list[Summary]:
+    response.headers["Cache-Control"] = "no-store"
+    with _reported():
+        return service.summaries(principal)
+
+
+@router.get("/conversations/{conversation_id}")
+def read_conversation(
+    conversation_id: UUID,
+    principal: CurrentPrincipal,
+    service: Conversations,
+    response: Response,
+) -> Conversation:
+    response.headers["Cache-Control"] = "no-store"
+    with _reported():
+        return service.open(principal, conversation_id)
+
+
+async def _streamed(answer: Answer, conversation_id: UUID) -> AsyncIterator[str]:
+    """One JSON object per line: the conversation, the text in pieces, then what it rests on."""
+    # First, so that a reply that breaks off can still be followed up in the same conversation.
+    yield json.dumps({"type": "conversation", "id": str(conversation_id)}) + "\n"
     for piece in re.findall(r"\s*\S+\s*", answer.answer):
         yield json.dumps({"type": "text", "text": piece}) + "\n"
         await asyncio.sleep(PIECE_SECONDS)
@@ -104,15 +168,15 @@ async def _streamed(answer: Answer) -> AsyncIterator[str]:
 
 @router.post("/questions/stream")
 def stream_answer(
-    body: Question,
-    principal: CurrentPrincipal,
-    service: Annotated[QuestionService, Depends(get_question_service)],
+    body: StreamedQuestion, principal: CurrentPrincipal, service: Conversations
 ) -> StreamingResponse:
-    # The whole answer is checked before the first byte, so a failure is still an error status.
-    answer = ask_question(body, principal, service)
+    # The whole answer is checked and saved before the first byte, so a failure is still an
+    # error status.
+    with _reported():
+        answer, conversation_id = service.ask(principal, body.question, body.conversation_id)
     # nginx would otherwise hold the pieces back.
     return StreamingResponse(
-        _streamed(answer),
+        _streamed(answer, conversation_id),
         media_type="application/x-ndjson",
         headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
     )

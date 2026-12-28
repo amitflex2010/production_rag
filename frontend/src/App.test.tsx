@@ -5,6 +5,7 @@ import { App } from "./App";
 import type { Auth, Session } from "./auth";
 
 afterEach(() => {
+  lists = [[]];
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -48,12 +49,19 @@ function answer(text: string, sources: object[] = [SOURCE]): Response {
   ]);
 }
 
+// What the list of saved chats returns, one entry per request; the last one repeats.
+let lists: object[][] = [[]];
+
+// The list is answered apart, so that the recorded calls are the ones a test is about.
 function replies(...responses: Response[]) {
   const fetch = vi.fn<typeof window.fetch>(() => {
     const next = responses.shift();
     return next ? Promise.resolve(next) : Promise.reject(new Error("no reply left"));
   });
-  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (url !== "/api/conversations") return fetch(url, init);
+    return Promise.resolve(Response.json(lists.length > 1 ? lists.shift() : lists[0]));
+  });
   return fetch;
 }
 
@@ -213,4 +221,156 @@ test("signing out is passed to the identity provider", async () => {
   await waitFor(() => {
     expect(auth.signOut).toHaveBeenCalledOnce();
   });
+});
+
+function started(id: string, text: string, sources: object[] = [SOURCE]): Response {
+  return stream([
+    { type: "conversation", id },
+    { type: "text", text },
+    { type: "done", answered: true, sources },
+  ]);
+}
+
+function body(init: RequestInit | undefined): unknown {
+  return JSON.parse(init?.body as string);
+}
+
+const CHAT = { id: "c1", title: "How much holiday?", created_at: "2026-12-28T10:00:00Z" };
+const SAVED = {
+  id: "c1",
+  turns: [
+    {
+      question: "How much holiday?",
+      answer: "You get 25 days.",
+      answered: true,
+      hidden: false,
+      sources: [{ document_id: "d1", title: "Annual leave" }],
+    },
+  ],
+};
+
+test("a follow-up is sent in the conversation the first question started", async () => {
+  const fetch = replies(started("c1", "25 days."), started("c1", "10 days."));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+  await screen.findByText("25 days.");
+
+  await ask("And sickness?");
+  await screen.findByText("10 days.");
+
+  expect(body(fetch.mock.calls[0]?.[1])).toEqual({ question: "How much holiday?" });
+  expect(body(fetch.mock.calls[1]?.[1])).toEqual({
+    question: "And sickness?",
+    conversation_id: "c1",
+  });
+});
+
+test("a follow-up after a reply that broke off stays in the same conversation", async () => {
+  const fetch = replies(stream([{ type: "conversation", id: "c1" }]), started("c1", "Yes."));
+  render(<App auth={fakeAuth()} />);
+  await ask("First?");
+  await screen.findByText("Something went wrong. Please try again.");
+
+  await ask("Second?");
+  await screen.findByText("Yes.");
+
+  expect(body(fetch.mock.calls[1]?.[1])).toEqual({ question: "Second?", conversation_id: "c1" });
+});
+
+test("a saved chat can be reopened and continued", async () => {
+  lists = [[CHAT]];
+  const fetch = replies(Response.json(SAVED), started("c1", "10 days."));
+  render(<App auth={fakeAuth()} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "How much holiday?" }));
+  await screen.findByText("You get 25 days.");
+  await ask("And sickness?");
+  await screen.findByText("10 days.");
+
+  expect(fetch.mock.calls[0]?.[0]).toBe("/api/conversations/c1");
+  expect(body(fetch.mock.calls[1]?.[1])).toEqual({
+    question: "And sickness?",
+    conversation_id: "c1",
+  });
+});
+
+test("a new chat starts empty and belongs to no earlier conversation", async () => {
+  const fetch = replies(started("c1", "25 days."), started("c2", "Yes."));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+  await screen.findByText("25 days.");
+
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+  expect(screen.queryByText("25 days.")).toBeNull();
+  await ask("Parking?");
+  await screen.findByText("Yes.");
+
+  expect(body(fetch.mock.calls[1]?.[1])).toEqual({ question: "Parking?" });
+});
+
+test("a chat appears in the list once its first question is answered", async () => {
+  lists = [[], [CHAT]];
+  replies(started("c1", "25 days."));
+  render(<App auth={fakeAuth()} />);
+
+  await ask("How much holiday?");
+
+  expect(await screen.findByRole("button", { name: "How much holiday?" })).toBeTruthy();
+});
+
+test("a source in a reopened chat opens the document without marking a section", async () => {
+  lists = [[CHAT]];
+  replies(
+    Response.json(SAVED),
+    Response.json({
+      id: "d1",
+      title: "Annual leave",
+      sections: [{ heading: null, page: null, text: "Plain words." }],
+    }),
+  );
+  render(<App auth={fakeAuth()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "How much holiday?" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Annual leave" }));
+
+  const section = (await screen.findByText("Plain words.")).closest("section");
+  expect(section?.getAttribute("aria-current")).toBe("false");
+});
+
+test("a chat that can no longer be opened says so", async () => {
+  lists = [[CHAT]];
+  replies(new Response("{}", { status: 404 }));
+  render(<App auth={fakeAuth()} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "How much holiday?" }));
+
+  await screen.findByText("This chat is no longer available.");
+});
+
+test("markup in a saved chat stays plain text", async () => {
+  const payload = '<img src=x onerror="alert(1)">';
+  lists = [[{ ...CHAT, title: payload }]];
+  replies(
+    Response.json({
+      id: "c1",
+      turns: [{ ...SAVED.turns[0], question: payload, answer: payload }],
+    }),
+  );
+  const { container } = render(<App auth={fakeAuth()} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: payload }));
+  await screen.findByRole("button", { name: "Annual leave" });
+
+  expect(container.querySelector("img")).toBeNull();
+});
+
+test("one person's chats are gone after their sign-in ends", async () => {
+  lists = [[CHAT]];
+  replies(new Response("{}", { status: 401 }));
+  render(<App auth={fakeAuth()} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "How much holiday?" }));
+
+  await screen.findByRole("button", { name: "Sign in" });
+  expect(screen.queryByRole("button", { name: "How much holiday?" })).toBeNull();
 });

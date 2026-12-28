@@ -39,6 +39,23 @@ ul button {
   text-align: left;
 }
 
+nav ul {
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+nav li button {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+nav button[aria-current="true"] {
+  font-weight: 600;
+  border-color: #2457c5;
+}
+
 .question {
   font-weight: 600;
 }

@@ -243,8 +243,9 @@ def test_the_checked_answer_is_streamed_in_pieces_then_its_sources(
     model.reply = ModelReply(answered=True, answer="You get  25 days.\nEach year.", citations=[1])
 
     response = stream(client)
-    *pieces, done = lines(response)
+    first, *pieces, done = lines(response)
 
+    assert first["type"] == "conversation"
     assert response.headers["content-type"].startswith("application/x-ndjson")
     assert len(pieces) > 1 and {p["type"] for p in pieces} == {"text"}
     assert "".join(p["text"] for p in pieces) == "You get  25 days.\nEach year."
@@ -260,7 +261,7 @@ def test_an_unsupported_reply_never_reaches_the_stream(
     add(admin_db, "Leave")
     model.reply = ModelReply(answered=True, answer="Invented text.", citations=[7])
 
-    *pieces, done = lines(stream(client))
+    _, *pieces, done = lines(stream(client))
 
     assert "".join(p["text"] for p in pieces) == REFUSAL
     assert done == {"type": "done", "answered": False, "sources": []}
