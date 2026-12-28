@@ -21,8 +21,8 @@ Status: Not started | In progress | Blocked | Done
 | 2.4 | Embeddings | Done | 2026-12-27 | c3ee200, 8743e6b | Merged by PR #13 (58ba67b). Each chunk is embedded with text-embedding-3-small; vectors are reused within a tenant; ready now means embedded and current; OpenAI problems leave files waiting instead of failing them; 352 backend tests pass; checked once against OpenAI: 174 vectors for the 24 policies, nothing sent again on reprocessing. |
 | 2.5 | Versions and deletion | Done | 2026-12-27 | 09b4295, f3393ef | Merged by PR #14 (985848d). New versions switch in one step when ready; deletion is permanent; the worker removes deleted and replaced versions; 374 backend tests pass; checked once on a full stack with OpenAI: an updated policy sent one request, a deleted one was gone at once and then removed. |
 | 3.1 | Hybrid search | Done | 2026-12-28 | f076485, 8761595 | Merged by PR #15 (eaf8da0). Meaning and keyword search, merged; expected section in the top 20 for 36 of 36 answerable questions and top 5 for 35; no hidden fact returned; 399 backend tests pass; upgrading from main embedded nothing again, and live search gave the same figures. |
-| 3.2 | Reranking | In progress | 2026-12-28 | 7d2fb75, 34efccb | No reranker added (ADR 0006): merged search already has the expected section in the top 5 for 35 of 36 (31 needed), and 34 with each asker given both departments. The quality test and make eval-search now fail below 85%. 404 backend tests pass. On branch story/3.2, awaiting review in PR #17. |
-| 3.3 | Cited answers and refusal | Not started | | | |
+| 3.2 | Reranking | Done | 2026-12-28 | 7d2fb75, 34efccb | No reranker added (ADR 0006): merged search already has the expected section in the top 5 for 35 of 36 (31 needed), and 34 with each asker given both departments. The quality test and make eval-search now fail below 85%. 404 backend tests pass. Merged by PR #17 (da57076). |
+| 3.3 | Cited answers and refusal | In progress | 2026-12-28 | | On branch story/3.3. |
 | 3.4 | Chat screen and follow-ups | Not started | | | |
 | 3.5 | AI guardrails and rate limits | Not started | | | |
 | 3.6 | Evaluation command | Not started | | | |

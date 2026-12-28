@@ -59,6 +59,11 @@ def _passage(row: RowMapping) -> Passage:
     )
 
 
+def clean(question: str) -> str:
+    """The question on one line, without control characters."""
+    return _CONTROLS.sub("", re.sub(r"\s+", " ", question)).strip()
+
+
 def fuse(*rankings: list[Passage]) -> list[Passage]:
     """Reciprocal rank fusion: a passage gains from each ranking it appears in."""
     scores: dict[UUID, float] = {}
@@ -82,7 +87,7 @@ class SearchService:
 
     def halves(self, principal: Principal, question: str) -> tuple[list[Passage], list[Passage]]:
         """The ranking by meaning and the ranking by keywords."""
-        question = _CONTROLS.sub("", re.sub(r"\s+", " ", question)).strip()
+        question = clean(question)
         if len(question) > MAX_QUESTION:
             raise InvalidQuestion(f"Questions are limited to {MAX_QUESTION} characters")
         if not question or not principal.departments:

@@ -1,4 +1,4 @@
-"""A local stand-in for the OpenAI embeddings endpoint, and an in-process embedder."""
+"""Local stand-ins for OpenAI's embeddings and responses endpoints, and an in-process embedder."""
 
 import json
 import threading
@@ -19,6 +19,31 @@ class FakeOpenAI:
         self.status = 200
         self.dimensions = DIMENSIONS
         self.delay = 0.0
+        # What the responses endpoint replies with.
+        self.output = ""
+        self.response_status = "completed"
+        self.refusal: str | None = None
+
+
+def responses_reply(body: dict[str, Any], state: FakeOpenAI) -> dict[str, Any]:
+    content: dict[str, Any] = {"type": "output_text", "text": state.output, "annotations": []}
+    if state.refusal is not None:
+        content = {"type": "refusal", "refusal": state.refusal}
+    return {
+        "id": "resp_test",
+        "object": "response",
+        "model": body["model"],
+        "status": state.response_status,
+        "output": [
+            {
+                "type": "message",
+                "id": "msg_test",
+                "role": "assistant",
+                "status": state.response_status,
+                "content": [content],
+            }
+        ],
+    }
 
 
 @contextmanager
@@ -31,6 +56,9 @@ def fake_openai() -> Iterator[FakeOpenAI]:
             state.requests.append(body)
             state.keys.append(self.headers.get("Authorization", ""))
             time.sleep(state.delay)
+            if self.path.endswith("/responses"):
+                self.respond(responses_reply(body, state), body.get("input"))
+                return
             # Item n gets the value n, sent last first: the client has to use the index.
             data = [
                 {"object": "embedding", "index": i, "embedding": [i + 1.0] * state.dimensions}
@@ -42,9 +70,12 @@ def fake_openai() -> Iterator[FakeOpenAI]:
                 "data": data[::-1],
                 "usage": {"prompt_tokens": 1, "total_tokens": 1},
             }
+            self.respond(reply, body["input"])
+
+        def respond(self, reply: dict[str, Any], sent: object) -> None:
             if state.status != 200:
                 # OpenAI's errors can quote what was sent.
-                reply = {"error": {"message": f"echo {body['input']}", "type": "test"}}
+                reply = {"error": {"message": f"echo {sent}", "type": "test"}}
             payload = json.dumps(reply).encode()
             self.send_response(state.status)
             self.send_header("Content-Type", "application/json")

@@ -60,7 +60,7 @@ whose worker died is taken up again after 10 minutes.
 ## Search
 
 Search combines meaning (vectors) and keywords over the current versions of the documents the asker's
-departments may see. It has no endpoint yet; answers will use it (story 3.3). There is no reranker
+departments may see. There is no reranker
 (`docs/adr/0006-no-reranker-for-now.md`). The expected section must be in the top 20 for 90% of answerable questions
 and in the top 5 for 85%.
 
@@ -69,6 +69,18 @@ and in the top 5 for 85%.
 - `make check` tests the same targets without a key, using vectors recorded in
   `backend/tests/fixtures/sample_vectors.bin`. Run `make record-vectors` after changing the samples or the
   chunking.
+
+## Questions
+
+`POST /questions` with `{"question": "..."}` answers any signed-in user from their departments' documents, and lists the
+documents, headings and pages it used. If the passages do not state the answer, it says "I don't know".
+
+- The best 12 passages of the search go to the answer model (`gpt-6-luna`) as data. It gets no tools, and
+  OpenAI is asked not to store the response.
+- An answer that cites nothing, or a passage that was not sent, is replaced by "I don't know". This proves a cited
+  passage was retrieved, not that it supports the answer.
+- If OpenAI cannot be used, the reply is an error (503), not "I don't know".
+- The API needs `HELPDESK_OPENAI_API_KEY`. There is no rate limit yet (story 3.5), so every question costs money.
 
 ## Sample data
 

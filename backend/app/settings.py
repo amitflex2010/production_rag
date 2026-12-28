@@ -3,6 +3,8 @@ from pathlib import Path
 from pydantic import AnyHttpUrl, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.repositories.answerer import ReasoningEffort
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="APP_")
@@ -66,7 +68,7 @@ class WorkerSettings(BaseSettings):
 
 
 class EmbeddingSettings(BaseSettings):
-    """The embedding model, from EMBEDDING_* variables. Only the worker reads these."""
+    """The embedding model, from EMBEDDING_* variables, for the worker and the API."""
 
     model_config = SettingsConfigDict(env_prefix="EMBEDDING_")
 
@@ -75,6 +77,21 @@ class EmbeddingSettings(BaseSettings):
     base_url: AnyHttpUrl = AnyHttpUrl("https://api.openai.com/v1")
     timeout_seconds: float = Field(default=30, gt=0)
     retries: int = Field(default=2, ge=0, le=5)
+
+
+class AnswerSettings(BaseSettings):
+    """The answer model, from ANSWER_* variables. Only the API reads these."""
+
+    model_config = SettingsConfigDict(env_prefix="ANSWER_")
+
+    api_key: SecretStr | None = None
+    model: str = "gpt-6-luna"
+    base_url: AnyHttpUrl = AnyHttpUrl("https://api.openai.com/v1")
+    reasoning_effort: ReasoningEffort = "low"
+    # Includes the tokens the model reasons with.
+    max_output_tokens: int = Field(default=2000, ge=100)
+    timeout_seconds: float = Field(default=20, gt=0)
+    retries: int = Field(default=1, ge=0, le=5)
 
 
 class AuthSettings(BaseSettings):

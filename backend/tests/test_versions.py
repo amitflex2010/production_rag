@@ -344,18 +344,19 @@ def test_a_document_deleted_while_embedding_sends_no_further_batch(
 
 
 @pytest.mark.parametrize(
-    ("headers", "expected"),
-    [(auth(OTHER_TENANT), 404), (auth(roles=()), 403), ({}, 401)],
+    ("claims", "expected"),
+    [({"tenant": OTHER_TENANT}, 404), ({"roles": ()}, 403), (None, 401)],
 )
 def test_only_the_tenants_own_admin_may_replace_or_delete(
     client: TestClient,
     admin_db: Engine,
     storage: LocalStorage,
     queue: RecordingQueue,
-    headers: dict[str, str],
+    claims: dict[str, Any] | None,
     expected: int,
 ) -> None:
     document = ready_document(client, storage, queue)
+    headers = {} if claims is None else auth(**claims)
 
     replaced = client.post(
         f"/admin/documents/{document}/versions",
