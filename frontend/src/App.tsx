@@ -1,4 +1,4 @@
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 import { ApiError, ask, documentText, type DocumentText, type Source } from "./api";
 import type { Auth, Session } from "./auth";
@@ -44,6 +44,13 @@ export function App({ auth }: { auth: Auth }) {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [opened, setOpened] = useState<Opened>();
   const busy = exchanges.some((exchange) => exchange.state === "waiting");
+  const openedHeading = useRef<HTMLHeadingElement>(null);
+  const openedSource = opened?.source;
+
+  // The document opens below the answers, possibly out of sight.
+  useEffect(() => {
+    openedHeading.current?.focus();
+  }, [openedSource]);
 
   useEffect(() => {
     auth.start().then(setSession, () => {
@@ -192,7 +199,9 @@ export function App({ auth }: { auth: Auth }) {
 
           {opened && (
             <aside aria-label="Source document">
-              <h2>{opened.document?.title ?? opened.source.title}</h2>
+              <h2 ref={openedHeading} tabIndex={-1}>
+                {opened.document?.title ?? opened.source.title}
+              </h2>
               <button
                 type="button"
                 onClick={() => {

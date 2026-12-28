@@ -114,6 +114,19 @@ test("opening a source shows the document and marks the cited section", async ()
   expect(screen.queryByText("Five days carry over.")).toBeNull();
 });
 
+test("opening a source moves to the document, which is below the answers", async () => {
+  replies(answer("25 days."), Response.json(DOCUMENT));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Annual leave — Entitlement" }));
+
+  // Focusing scrolls there, and tells a screen reader that something opened.
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Annual leave" }));
+  });
+});
+
 test("a source that may no longer be opened says so", async () => {
   replies(answer("25 days."), new Response("{}", { status: 404 }));
   render(<App auth={fakeAuth()} />);
