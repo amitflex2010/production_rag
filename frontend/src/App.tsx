@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 
-import { ApiError, ask, documentText, type DocumentText, type Source } from "./api";
+import {
+  ApiError,
+  ask,
+  chats,
+  chatTurns,
+  documentText,
+  type Chat,
+  type DocumentText,
+  type Source,
+} from "./api";
 import type { Auth, Session } from "./auth";
 
 // Everything from the API is rendered as plain text: no Markdown, no HTML, no links.
@@ -43,7 +52,12 @@ export function App({ auth }: { auth: Auth }) {
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [opened, setOpened] = useState<Opened>();
-  const busy = exchanges.some((exchange) => exchange.state === "waiting");
+  const [past, setPast] = useState<Chat[]>([]);
+  // The saved chat on screen; none until the first question of a new one is answered.
+  const [chat, setChat] = useState<string>();
+  const [chatError, setChatError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const busy = loading || exchanges.some((exchange) => exchange.state === "waiting");
   const openedHeading = useRef<HTMLHeadingElement>(null);
   const openedSource = opened?.source;
 
@@ -60,18 +74,67 @@ export function App({ auth }: { auth: Auth }) {
   }, [auth]);
 
   // Whatever one person saw must not be there for the next.
-  function end(message: string) {
+  const end = useCallback((message: string) => {
+    setPast([]);
+    setChat(undefined);
+    setChatError("");
     setExchanges([]);
     setOpened(undefined);
     setQuestion("");
     setNotice(message);
     setSession(null);
-  }
+  }, []);
 
-  async function token(): Promise<string> {
+  const token = useCallback(async (): Promise<string> => {
     const current = await auth.session();
     if (!current) throw new ApiError(401);
     return current.token;
+  }, [auth]);
+
+  const refresh = useCallback(async () => {
+    try {
+      setPast(await chats(await token()));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) end(ENDED);
+      else setChatError("Your past chats could not be loaded.");
+    }
+  }, [token, end]);
+
+  const signedIn = Boolean(session);
+  useEffect(() => {
+    if (signedIn) void refresh();
+  }, [signedIn, refresh]);
+
+  function show(id: string | undefined, shown: Exchange[]) {
+    setChat(id);
+    setExchanges(shown);
+    setOpened(undefined);
+    setChatError("");
+  }
+
+  async function reopen(id: string) {
+    setLoading(true);
+    try {
+      const turns = await chatTurns(await token(), id);
+      show(
+        id,
+        turns.map((turn, index) => ({
+          id: index,
+          question: turn.question,
+          answer: turn.answer,
+          sources: turn.sources.map((s) => ({ ...s, heading: null, page: null, saved: true })),
+          state: "done",
+        })),
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) end(ENDED);
+      else {
+        const gone = error instanceof ApiError && error.status === 404;
+        setChatError(gone ? "This chat is no longer available." : failure(error));
+      }
+    } finally {
+      setLoading(false);
+    }
   }
 
   function change(id: number, update: (exchange: Exchange) => Partial<Exchange>) {
@@ -84,19 +147,32 @@ export function App({ auth }: { auth: Auth }) {
     if (!asked || busy) return;
     const id = exchanges.length;
     setQuestion("");
+    setChatError("");
+    let started: string | undefined;
     setExchanges([
       ...exchanges,
       { id, question: asked, answer: "", sources: [], state: "waiting" },
     ]);
     try {
-      const outcome = await ask(await token(), asked, (text) => {
-        change(id, (e) => ({ answer: e.answer + text }));
-      });
+      const outcome = await ask(
+        await token(),
+        asked,
+        chat,
+        (conversation) => {
+          if (!chat) started = conversation;
+          setChat(conversation);
+        },
+        (text) => {
+          change(id, (e) => ({ answer: e.answer + text }));
+        },
+      );
       change(id, () => ({ state: "done", sources: outcome.sources }));
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) end(ENDED);
       else change(id, () => ({ state: "failed", answer: "", error: failure(error) }));
     }
+    // It was saved, even if the reply then broke off.
+    if (started) void refresh();
   }
 
   async function open(source: Source) {
@@ -152,6 +228,37 @@ export function App({ auth }: { auth: Auth }) {
 
       {session && (
         <>
+          <nav aria-label="Chats">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                show(undefined, []);
+              }}
+            >
+              New chat
+            </button>
+            {past.length > 0 && (
+              <ul>
+                {past.map((saved) => (
+                  <li key={saved.id}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-current={saved.id === chat}
+                      onClick={() => {
+                        void reopen(saved.id);
+                      }}
+                    >
+                      {saved.title}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </nav>
+          {chatError && <p role="alert">{chatError}</p>}
+
           <ol aria-live="polite">
             {exchanges.map((exchange) => (
               <li key={exchange.id}>
@@ -218,6 +325,7 @@ export function App({ auth }: { auth: Auth }) {
                 <section
                   key={index}
                   aria-current={
+                    !opened.source.saved &&
                     section.heading === opened.source.heading &&
                     (opened.source.page === null || section.page === opened.source.page)
                   }

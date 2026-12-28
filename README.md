@@ -97,7 +97,13 @@ reloading the page means pressing Sign in again. The web server passes `/api/` o
 - Choosing a source shows the document's current text (`GET /documents/{id}/text`). Departments are checked again
   every time.
 - Answers and documents are shown as plain text, never as HTML or Markdown.
-- Nothing is saved yet: conversations and follow-up questions are story 3.4b.
+- Questions and answers are saved in chats. Only their owner can list, open or continue one; anyone else gets 404
+  (`GET /conversations`, `GET /conversations/{id}`). The newest 50 are listed. They cannot be deleted yet.
+- A follow-up is first rewritten into a question that stands alone, from the last 3 exchanges, by one extra call to
+  the answer model. Only the rewritten question is searched and answered, with your departments as they are now.
+- A saved answer is hidden once you can no longer see a document it cites. A saved source keeps the document, not
+  the section.
+- `POST /questions` answers one question and saves nothing.
 
 ## Sample data
 

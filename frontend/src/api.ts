@@ -3,6 +3,20 @@ export interface Source {
   title: string;
   heading: string | null;
   page: number | null;
+  /** From a saved chat, which keeps the document but not the section. */
+  saved?: boolean;
+}
+
+export interface Chat {
+  id: string;
+  title: string;
+  created_at: string;
+}
+
+export interface Turn {
+  question: string;
+  answer: string;
+  sources: { document_id: string; title: string }[];
 }
 
 export interface DocumentText {
@@ -22,7 +36,10 @@ export class ApiError extends Error {
   }
 }
 
-type Event = { type: "text"; text: string } | ({ type: "done" } & Outcome);
+type Event =
+  | { type: "conversation"; id: string }
+  | { type: "text"; text: string }
+  | ({ type: "done" } & Outcome);
 
 async function request(token: string, path: string, body?: object): Promise<Response> {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
@@ -41,9 +58,14 @@ async function request(token: string, path: string, body?: object): Promise<Resp
 export async function ask(
   token: string,
   question: string,
+  conversation: string | undefined,
+  onConversation: (id: string) => void,
   onText: (text: string) => void,
 ): Promise<Outcome> {
-  const response = await request(token, "/questions/stream", { question });
+  const response = await request(token, "/questions/stream", {
+    question,
+    conversation_id: conversation,
+  });
   if (!response.body) throw new Error("No reply");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -56,7 +78,8 @@ export async function ask(
     for (const line of lines) {
       const event = JSON.parse(line) as Event;
       if (event.type === "done") return { answered: event.answered, sources: event.sources };
-      onText(event.text);
+      if (event.type === "conversation") onConversation(event.id);
+      else onText(event.text);
     }
     // Without the last line the answer may be only part of one.
     if (done) throw new Error("The reply broke off");
@@ -66,4 +89,14 @@ export async function ask(
 export async function documentText(token: string, id: string): Promise<DocumentText> {
   const response = await request(token, `/documents/${encodeURIComponent(id)}/text`);
   return (await response.json()) as DocumentText;
+}
+
+export async function chats(token: string): Promise<Chat[]> {
+  const response = await request(token, "/conversations");
+  return (await response.json()) as Chat[];
+}
+
+export async function chatTurns(token: string, id: string): Promise<Turn[]> {
+  const response = await request(token, `/conversations/${encodeURIComponent(id)}`);
+  return ((await response.json()) as { turns: Turn[] }).turns;
 }
