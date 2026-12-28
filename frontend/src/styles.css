@@ -1,0 +1,77 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #1c2430;
+  background: #f6f7f9;
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+ol > li,
+aside {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #dde1e7;
+  border-radius: 0.5rem;
+}
+
+ul button {
+  margin-bottom: 0.25rem;
+  text-align: left;
+}
+
+.question {
+  font-weight: 600;
+}
+
+.answer,
+section p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+section[aria-current="true"] {
+  padding-left: 0.75rem;
+  border-left: 3px solid #2457c5;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+label {
+  flex-basis: 100%;
+}
+
+input {
+  flex: 1;
+  min-width: 12rem;
+}
+
+input,
+button {
+  padding: 0.4rem 0.75rem;
+  font: inherit;
+}

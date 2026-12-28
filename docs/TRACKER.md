@@ -22,8 +22,9 @@ Status: Not started | In progress | Blocked | Done
 | 2.5 | Versions and deletion | Done | 2026-12-27 | 09b4295, f3393ef | Merged by PR #14 (985848d). New versions switch in one step when ready; deletion is permanent; the worker removes deleted and replaced versions; 374 backend tests pass; checked once on a full stack with OpenAI: an updated policy sent one request, a deleted one was gone at once and then removed. |
 | 3.1 | Hybrid search | Done | 2026-12-28 | f076485, 8761595 | Merged by PR #15 (eaf8da0). Meaning and keyword search, merged; expected section in the top 20 for 36 of 36 answerable questions and top 5 for 35; no hidden fact returned; 399 backend tests pass; upgrading from main embedded nothing again, and live search gave the same figures. |
 | 3.2 | Reranking | Done | 2026-12-28 | 7d2fb75, 34efccb | No reranker added (ADR 0006): merged search already has the expected section in the top 5 for 35 of 36 (31 needed), and 34 with each asker given both departments. The quality test and make eval-search now fail below 85%. 404 backend tests pass. Merged by PR #17 (da57076). |
-| 3.3 | Cited answers and refusal | In progress | 2026-12-28 | d6937ed | POST /questions answers from the best 12 passages with sources, or "I don't know". One live run on a throwaway stack: all 36 answerable questions answered and citing the expected section; all 14 others refused; no hidden fact in an answer; median 1.4 s, 95th percentile 1.9 s. 442 backend tests pass. On branch story/3.3, awaiting review in PR #18. |
-| 3.4 | Chat screen and follow-ups | Not started | | | |
+| 3.3 | Cited answers and refusal | Done | 2026-12-28 | d6937ed | POST /questions answers from the best 12 passages with sources, or "I don't know". One live run on a throwaway stack: all 36 answerable questions answered and citing the expected section; all 14 others refused; no hidden fact in an answer; median 1.4 s, 95th percentile 1.9 s. 442 backend tests pass. Merged by PR #18 (9824c94). |
+| 3.4a | Chat screen | In progress | 2026-12-28 | | 3.4 was split in two. Browser sign-in (PKCE), streamed answers, sources open. On branch story/3.4a. |
+| 3.4b | Follow-ups and saved conversations | Not started | | | |
 | 3.5 | AI guardrails and rate limits | Not started | | | |
 | 3.6 | Evaluation command | Not started | | | |
 | 4.1 | Document management screen | Not started | | | |
@@ -103,7 +104,7 @@ Status: Not started | In progress | Blocked | Done
 - Empty folders stay on the documents volume after removal.
 - Embedding cost is not recorded yet (5.1).
 - JSON request bodies are read before the sign-in check, so `PUT /admin/documents/{id}/departments` accepts any size from anyone; limit it in 3.5. `POST /questions` (3.3) is the same.
-- No browser sign-in yet (3.4). `/docs` and `/openapi.json` are open (settle by 5.4).
+- No browser sign-in yet (3.4). Done in 3.4a. `/docs` and `/openapi.json` are open (settle by 5.4).
 - PostgreSQL error messages can still quote a value; log masking is 5.1.
 - The development sign-in client and sample users must never be deployed (5.6).
 - Unfixed image findings are unchanged since Sprint 0: API 53, Postgres 86 (1 critical), Keycloak 1.

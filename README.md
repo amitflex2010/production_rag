@@ -10,6 +10,11 @@ Needs Docker with Compose.
    the stack starts, and uploads wait until a key is set.
    Variables already set in your shell take priority over `.env`.
 2. Start everything: `docker compose up --build --wait`
+3. Open http://127.0.0.1:3000 and sign in as a sample user. Use `127.0.0.1`, not `localhost`: sign-in only returns
+   to that address. The sample policies are loaded with `make upload-samples`.
+
+Keycloak reads the realm file only when its container is created. After changing it:
+`docker compose up --wait --force-recreate keycloak`.
 
 | Service | Address |
 |---|---|
@@ -81,6 +86,18 @@ documents, headings and pages it used. If the passages do not state the answer, 
   passage was retrieved, not that it supports the answer.
 - If OpenAI cannot be used, the reply is an error (503), not "I don't know".
 - The API needs `HELPDESK_OPENAI_API_KEY`. There is no rate limit yet (story 3.5), so every question costs money.
+
+## Web app
+
+Sign-in uses the authorization code flow with PKCE (client `helpdesk-web`). Tokens are kept in memory, so
+reloading the page means pressing Sign in again. The web server passes `/api/` on to the API.
+
+- An answer is checked before any of it is sent, then streamed by `POST /questions/stream`, one JSON object per
+  line.
+- Choosing a source shows the document's current text (`GET /documents/{id}/text`). Departments are checked again
+  every time.
+- Answers and documents are shown as plain text, never as HTML or Markdown.
+- Nothing is saved yet: conversations and follow-up questions are story 3.4b.
 
 ## Sample data
 

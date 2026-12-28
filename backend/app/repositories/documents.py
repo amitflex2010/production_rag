@@ -30,6 +30,15 @@ document_departments = table(
     "document_departments", column("tenant_id"), column("document_id"), column("department_id")
 )
 departments = table("departments", column("tenant_id"), column("id"), column("code"))
+chunks = table(
+    "chunks",
+    column("tenant_id"),
+    column("version_id"),
+    column("position"),
+    column("heading"),
+    column("page"),
+    column("content"),
+)
 
 
 def visible_to(codes: list[str]) -> ColumnElement[bool]:
@@ -58,6 +67,21 @@ def get_visible(connection: Connection, document_id: UUID, codes: list[str]) -> 
         documents.c.id == document_id, visible_to(codes)
     )
     return connection.execute(query).mappings().one_or_none()
+
+
+def current_text(connection: Connection, document_id: UUID, codes: list[str]) -> list[RowMapping]:
+    """The chunks of the version in use, in order. Empty if the caller may not see it."""
+    query = (
+        select(documents.c.title, chunks.c.heading, chunks.c.page, chunks.c.content)
+        .where(
+            documents.c.id == document_id,
+            chunks.c.tenant_id == documents.c.tenant_id,
+            chunks.c.version_id == documents.c.current_version_id,
+            visible_to(codes),
+        )
+        .order_by(chunks.c.position)
+    )
+    return list(connection.execute(query).mappings())
 
 
 def list_all(connection: Connection) -> list[RowMapping]:

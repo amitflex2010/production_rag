@@ -1,9 +1,15 @@
 """Signs in to a real Keycloak, loaded with the committed realm, and calls the API."""
 
+import base64
+import hashlib
+import html
 import os
+import re
+import secrets
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import httpx2
@@ -196,3 +202,83 @@ def seed_tenants() -> None:
         for tenant in load("tenants.json")["tenants"]:
             ensure_tenant(connection, UUID(tenant["id"]), tenant["name"], tenant["departments"])
     engine.dispose()
+
+
+# Story 3.4a: the client the browser app signs in with.
+WEB_APP = "http://127.0.0.1:3000/"
+
+
+def authorization(redirect: str = WEB_APP, challenge: str | None = None) -> httpx2.Response:
+    parameters = {
+        "client_id": "helpdesk-web",
+        "response_type": "code",
+        "scope": "openid profile",
+        "redirect_uri": redirect,
+    }
+    if challenge:
+        parameters |= {"code_challenge": challenge, "code_challenge_method": "S256"}
+    return httpx2.get(f"{REALM_URL}/protocol/openid-connect/auth", params=parameters, timeout=10)
+
+
+def test_the_browser_app_signs_in_with_a_code_and_pkce(client: TestClient) -> None:
+    verifier = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(verifier.encode()).digest()
+    page = authorization(challenge=base64.urlsafe_b64encode(digest).decode().rstrip("="))
+    assert page.status_code == 200
+    action = re.search(r'id="kc-form-login"[^>]*?action="([^"]+)"', page.text)
+    assert action, "the sign-in page has no form"
+    # Keycloak marks its cookies Secure, and the test network is plain HTTP.
+    cookies = "; ".join(f"{name}={value}" for name, value in page.cookies.items())
+
+    signed_in = httpx2.post(
+        html.unescape(action.group(1)),
+        data={"username": "hr.user@tenant-a.example", "password": PASSWORD},
+        headers={"Cookie": cookies},
+        timeout=10,
+    )
+    assert signed_in.status_code == 302 and signed_in.headers["location"].startswith(WEB_APP)
+    code = parse_qs(urlsplit(signed_in.headers["location"]).query)["code"][0]
+    exchanged = httpx2.post(
+        f"{REALM_URL}/protocol/openid-connect/token",
+        data={
+            "grant_type": "authorization_code",
+            "client_id": "helpdesk-web",
+            "code": code,
+            "redirect_uri": WEB_APP,
+            "code_verifier": verifier,
+        },
+        timeout=10,
+    )
+
+    assert exchanged.status_code == 200, exchanged.text
+    body = me(client, exchanged.json()["access_token"]).json()
+    assert (body["tenant_id"], body["departments"]) == (TENANT_A, ["HR"])
+
+
+def test_the_browser_client_refuses_sign_in_without_pkce() -> None:
+    response = authorization()
+
+    assert response.status_code == 302
+    assert "error=invalid_request" in response.headers["location"]
+
+
+def test_the_browser_client_redirects_only_to_the_app() -> None:
+    response = authorization(redirect="http://attacker.example.invalid/", challenge="a" * 43)
+
+    assert response.status_code == 400
+
+
+def test_the_browser_client_takes_no_passwords_directly() -> None:
+    response = httpx2.post(
+        f"{REALM_URL}/protocol/openid-connect/token",
+        data={
+            "grant_type": "password",
+            "client_id": "helpdesk-web",
+            "username": "hr.user@tenant-a.example",
+            "password": PASSWORD,
+        },
+        timeout=10,
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "unauthorized_client"
