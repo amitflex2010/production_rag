@@ -1,7 +1,7 @@
 """Development only: measures search on the sample questions with live vectors.
 
 Usage: python -m app.search_eval <samples folder>, after the samples are uploaded and ready.
-Exits with 1 if the target of story 3.1 is missed or anything hidden is returned.
+Exits with 1 if a target of story 3.1 or 3.2 is missed or anything hidden is returned.
 """
 
 import json

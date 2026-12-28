@@ -11,6 +11,8 @@ from app.services.search import TOP, Passage, fuse
 
 Halves = Callable[[Principal, str], tuple[list[Passage], list[Passage]]]
 CUTS = (5, TOP)
+# The share of answerable questions the merged ranking must reach: stories 3.2 and 3.1.
+TARGETS = {5: 0.85, TOP: 0.9}
 
 
 @dataclass
@@ -27,7 +29,10 @@ class Report:
     leaks: list[str] = field(default_factory=list)
 
     def passed(self) -> bool:
-        return not self.leaks and self.hits["combined"][TOP] >= 0.9 * self.answerable
+        found = self.hits["combined"]
+        return not self.leaks and all(
+            found[cut] >= share * self.answerable for cut, share in TARGETS.items()
+        )
 
     def summary(self) -> str:
         lines = [f"Expected section found, of {self.answerable} answerable questions:"]
