@@ -6,7 +6,9 @@ Rules: every tenant-owned table has `tenant_id`; child rows link with `(tenant_i
 Access and lifecycle rules:
 - A conversation is readable only by its owner. One exception (story 4.2, accepted 2026-12-29): administrators of
   the same tenant read the text and time of questions that could not be answered, never who asked or the rest of the
-  conversation. A follow-up is shown as rewritten, which can carry details from earlier questions.
+  conversation. A follow-up is shown as
+  rewritten from the earlier questions and answers, so it can carry details of either, including from documents of
+  departments the administrator is not in.
 - A saved answer is hidden from its owner once they may no longer see a document it cites (story 3.4b).
 - A document with no department is visible to nobody in answers. Admins manage all documents, but their answers use only their own departments.
 - Deleting a document also removes its files and chunks. Saved `sources` keep only the document id and title.

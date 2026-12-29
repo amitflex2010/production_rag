@@ -22,3 +22,5 @@ Remaining risk: prompt injection cannot be fully prevented; limiting what the mo
 
 T11 exception (story 4.2, accepted 2026-12-29): a tenant's administrators read unanswered questions, without names.
 The text itself can identify someone or be sensitive; the chat screen says administrators may read such questions.
+A rewritten follow-up is built from earlier questions and answers, so it can carry a detail from a document of a
+department the administrator is not in.
