@@ -31,7 +31,11 @@ export interface Outcome {
 }
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** Seconds, when the server said how long to wait. */
+    readonly retryAfter = 0,
+  ) {
     super(`Request failed (${String(status)})`);
   }
 }
@@ -50,7 +54,9 @@ async function request(token: string, path: string, body?: object): Promise<Resp
     init.body = JSON.stringify(body);
   }
   const response = await fetch(`/api${path}`, init);
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    throw new ApiError(response.status, Number(response.headers.get("Retry-After")));
+  }
   return response;
 }
 

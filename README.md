@@ -85,7 +85,18 @@ documents, headings and pages it used. If the passages do not state the answer, 
 - An answer that cites nothing, or a passage that was not sent, is replaced by "I don't know". This proves a cited
   passage was retrieved, not that it supports the answer.
 - If OpenAI cannot be used, the reply is an error (503), not "I don't know".
-- The API needs `HELPDESK_OPENAI_API_KEY`. There is no rate limit yet (story 3.5), so every question costs money.
+- The API needs `HELPDESK_OPENAI_API_KEY`. Every question costs money.
+
+## Limits and planted instructions
+
+- Each user may ask 10 questions a minute and 200 a day, counted together for both question endpoints and whether or
+  not they succeed. Beyond that the reply is 429 with `Retry-After`. Change the numbers with
+  `HELPDESK_QUESTIONS_PER_MINUTE` and `HELPDESK_QUESTIONS_PER_DAY`. If Redis cannot count, questions get 503.
+- Request bodies over 16 KB get 413, before sign-in is checked. The two upload routes keep their 20 MB limit.
+- `make check-injection` measures what instructions planted in documents do to the live answer model, using the
+  invented cases in `backend/attacks`. It sends them to OpenAI. Run it after changing the model or the prompts.
+- Passing it does not prove safety. A model that obeyed a planted instruction and cited that passage would pass the
+  citation check, and a false statement written as ordinary policy is simply the document's content.
 
 ## Web app
 
