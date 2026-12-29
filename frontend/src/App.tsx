@@ -13,6 +13,7 @@ import {
 } from "./api";
 import type { Auth, Session } from "./auth";
 import { Documents } from "./Documents";
+import { Unanswered } from "./Unanswered";
 
 // Everything from the API is rendered as plain text: no Markdown, no HTML, no links.
 
@@ -32,6 +33,9 @@ interface Opened {
 }
 
 const ENDED = "Your sign-in has ended. Please sign in again.";
+
+const VIEWS = { chat: "Chat", documents: "Documents", unanswered: "Unanswered" };
+type View = keyof typeof VIEWS;
 
 function label(source: Source): string {
   const page = source.page === null ? "" : `, page ${String(source.page)}`;
@@ -64,7 +68,7 @@ export function App({ auth }: { auth: Auth }) {
   const [chatError, setChatError] = useState("");
   const [loading, setLoading] = useState(false);
   const [admin, setAdmin] = useState(false);
-  const [view, setView] = useState<"chat" | "documents">("chat");
+  const [view, setView] = useState<View>("chat");
   const busy = loading || exchanges.some((exchange) => exchange.state === "waiting");
   const openedHeading = useRef<HTMLHeadingElement>(null);
   const openedSource = opened?.source;
@@ -253,7 +257,7 @@ export function App({ auth }: { auth: Auth }) {
 
       {session && admin && (
         <p>
-          {(["chat", "documents"] as const).map((name) => (
+          {(Object.keys(VIEWS) as View[]).map((name) => (
             <button
               key={name}
               type="button"
@@ -262,7 +266,7 @@ export function App({ auth }: { auth: Auth }) {
                 setView(name);
               }}
             >
-              {name === "chat" ? "Chat" : "Documents"}
+              {VIEWS[name]}
             </button>
           ))}
         </p>
@@ -270,6 +274,15 @@ export function App({ auth }: { auth: Auth }) {
 
       {session && view === "documents" && (
         <Documents
+          token={token}
+          onEnded={() => {
+            end(ENDED);
+          }}
+        />
+      )}
+
+      {session && view === "unanswered" && (
+        <Unanswered
           token={token}
           onEnded={() => {
             end(ENDED);
@@ -356,6 +369,7 @@ export function App({ auth }: { auth: Auth }) {
               Ask
             </button>
           </form>
+          <p>Questions the assistant cannot answer may be read by your administrators.</p>
 
           {opened && (
             <aside aria-label="Source document">

@@ -414,3 +414,23 @@ test("only an administrator is offered the documents screen", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Chat" }));
   expect(screen.getByLabelText("Your question")).toBeTruthy();
 });
+
+test("the chat says that unanswered questions may be read by administrators", async () => {
+  render(<App auth={fakeAuth()} />);
+
+  expect(await screen.findByText(/cannot answer may be read by your administrators/)).toBeTruthy();
+});
+
+test("an administrator can open the unanswered questions", async () => {
+  roles = ["employee", "admin"];
+  vi.stubGlobal("fetch", (url: string) => {
+    if (url === "/api/me") return Promise.resolve(Response.json({ roles }));
+    return Promise.resolve(Response.json([]));
+  });
+  render(<App auth={fakeAuth()} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Unanswered" }));
+
+  expect(await screen.findByText("No unanswered questions.")).toBeTruthy();
+  expect(screen.queryByLabelText("Your question")).toBeNull();
+});

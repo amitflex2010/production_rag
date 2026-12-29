@@ -90,7 +90,8 @@ class ConversationService:
                     for t in _saved(connection, principal, rows)
                 ]
         # No transaction is open while OpenAI is called.
-        answer = self._questions.ask(principal, self._standalone(question, earlier))
+        standalone = self._standalone(question, earlier)
+        answer = self._questions.ask(principal, standalone)
         sources = {s.document_id: s.title for s in answer.sources}
         with self._transaction(principal) as connection:
             if conversation_id:
@@ -106,6 +107,7 @@ class ConversationService:
                 answer.answer,
                 answer.answered,
                 [{"document_id": str(d), "title": title} for d, title in sources.items()],
+                searched_as=standalone if standalone != question else None,
             )
         return answer, conversation_id
 

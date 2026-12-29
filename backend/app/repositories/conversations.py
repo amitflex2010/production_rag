@@ -48,6 +48,7 @@ def add_turn(
     answer: str,
     answered: bool,
     sources: list[dict[str, str]],
+    searched_as: str | None = None,
 ) -> None:
     keys = {"tenant_id": tenant_id, "conversation_id": conversation_id, "question_id": uuid4()}
     connection.execute(
@@ -60,8 +61,9 @@ def add_turn(
     connection.execute(
         text(
             "INSERT INTO messages (tenant_id, id, conversation_id, role, content, sources, "
-            "answered, question_id) VALUES (:tenant_id, :id, :conversation_id, 'assistant', "
-            ":content, CAST(:sources AS jsonb), :answered, :question_id)"
+            "answered, question_id, searched_as) VALUES (:tenant_id, :id, :conversation_id, "
+            "'assistant', :content, CAST(:sources AS jsonb), :answered, :question_id, "
+            ":searched_as)"
         ),
         {
             **keys,
@@ -69,6 +71,7 @@ def add_turn(
             "content": answer,
             "sources": json.dumps(sources),
             "answered": answered,
+            "searched_as": searched_as,
         },
     )
 

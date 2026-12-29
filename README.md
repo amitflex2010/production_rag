@@ -109,6 +109,12 @@ change its departments, replace the file, or delete it. Uploaded text is sent to
   the time and the sign-in id of the administrator (look the id up in Keycloak). The log does not record which
   departments were chosen, or refused attempts, and there is no screen for reading it.
 
+## Unanswered questions
+
+Administrators also see the saved questions the assistant could not answer, newest 100, and can mark them resolved
+(written to `audit_log`). They see all departments' questions in their tenant, with the date but no name. A follow-up
+is shown as the full question it was searched as; ones saved before story 4.2 show what was typed.
+
 ## Measuring answers
 
 `make eval-answers`, after `make upload-samples`, asks the 50 sample questions through the real search and answer
