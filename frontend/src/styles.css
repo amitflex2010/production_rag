@@ -68,6 +68,19 @@ fieldset {
   gap: 1rem;
 }
 
+/* The question box's sizing must not reach the choices. */
+fieldset label {
+  display: flex;
+  flex-basis: auto;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+input[type="checkbox"] {
+  flex: none;
+  min-width: 0;
+}
+
 li h3 {
   margin: 0;
   overflow-wrap: anywhere;
