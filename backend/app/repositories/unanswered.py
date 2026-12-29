@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, RowMapping, text
 
+
 def list_open(connection: Connection, limit: int) -> list[RowMapping]:
     """Newest first, in the tenant of the transaction. id is the answer's."""
     query = text(
