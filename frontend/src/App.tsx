@@ -6,11 +6,13 @@ import {
   chats,
   chatTurns,
   documentText,
+  roles,
   type Chat,
   type DocumentText,
   type Source,
 } from "./api";
 import type { Auth, Session } from "./auth";
+import { Documents } from "./Documents";
 
 // Everything from the API is rendered as plain text: no Markdown, no HTML, no links.
 
@@ -61,6 +63,8 @@ export function App({ auth }: { auth: Auth }) {
   const [chat, setChat] = useState<string>();
   const [chatError, setChatError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [admin, setAdmin] = useState(false);
+  const [view, setView] = useState<"chat" | "documents">("chat");
   const busy = loading || exchanges.some((exchange) => exchange.state === "waiting");
   const openedHeading = useRef<HTMLHeadingElement>(null);
   const openedSource = opened?.source;
@@ -80,6 +84,8 @@ export function App({ auth }: { auth: Auth }) {
   // Whatever one person saw must not be there for the next.
   const end = useCallback((message: string) => {
     setPast([]);
+    setAdmin(false);
+    setView("chat");
     setChat(undefined);
     setChatError("");
     setExchanges([]);
@@ -105,6 +111,21 @@ export function App({ auth }: { auth: Auth }) {
   }, [token, end]);
 
   const signedIn = Boolean(session);
+  // Only decides what is offered: the API checks the role on every request.
+  useEffect(() => {
+    if (!signedIn) return;
+    token()
+      .then(roles)
+      .then(
+        (mine) => {
+          setAdmin(mine.includes("admin"));
+        },
+        (error: unknown) => {
+          if (error instanceof ApiError && error.status === 401) end(ENDED);
+        },
+      );
+  }, [signedIn, token, end]);
+
   useEffect(() => {
     if (signedIn) void refresh();
   }, [signedIn, refresh]);
@@ -230,7 +251,33 @@ export function App({ auth }: { auth: Auth }) {
         </button>
       )}
 
-      {session && (
+      {session && admin && (
+        <p>
+          {(["chat", "documents"] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={view === name}
+              onClick={() => {
+                setView(name);
+              }}
+            >
+              {name === "chat" ? "Chat" : "Documents"}
+            </button>
+          ))}
+        </p>
+      )}
+
+      {session && view === "documents" && (
+        <Documents
+          token={token}
+          onEnded={() => {
+            end(ENDED);
+          }}
+        />
+      )}
+
+      {session && view === "chat" && (
         <>
           <nav aria-label="Chats">
             <button

@@ -40,6 +40,9 @@ router = APIRouter(prefix="/documents")
 admin_router = APIRouter(prefix="/admin/documents", dependencies=[Depends(require_admin)])
 
 
+departments_router = APIRouter(prefix="/admin/departments", dependencies=[Depends(require_admin)])
+
+
 def get_document_service(engine: Annotated[Engine, Depends(get_engine)]) -> DocumentService:
     return DocumentService(engine)
 
@@ -91,6 +94,11 @@ def get_document_text(
 @admin_router.get("")
 def list_all_documents(principal: CurrentPrincipal, service: Service) -> list[ManagedDocument]:
     return service.list_all(principal)
+
+
+@departments_router.get("")
+def list_departments(principal: CurrentPrincipal, service: Service) -> list[str]:
+    return service.departments(principal)
 
 
 @admin_router.put("/{document_id}/departments", status_code=status.HTTP_204_NO_CONTENT)

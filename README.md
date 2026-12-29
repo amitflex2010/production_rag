@@ -98,6 +98,17 @@ documents, headings and pages it used. If the passages do not state the answer, 
 - Passing it does not prove safety. A model that obeyed a planted instruction and cited that passage would pass the
   citation check, and a false statement written as ordinary policy is simply the document's content.
 
+## Managing documents
+
+Administrators see a Documents screen in the web app: upload a file with a title and departments, see its status,
+change its departments, replace the file, or delete it. Uploaded text is sent to OpenAI, so use sample data only.
+
+- A document with no department is used in nobody's answers.
+- Deleting is permanent, and hides saved answers that cite the document.
+- Each upload, replacement, department change and deletion is written to `audit_log` in the same transaction, with
+  the time and the sign-in id of the administrator (look the id up in Keycloak). The log does not record which
+  departments were chosen, or refused attempts, and there is no screen for reading it.
+
 ## Measuring answers
 
 `make eval-answers`, after `make upload-samples`, asks the 50 sample questions through the real search and answer
