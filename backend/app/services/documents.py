@@ -7,8 +7,9 @@ from typing import IO
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel
-from sqlalchemy import Engine
+from sqlalchemy import Connection, Engine
 
+from app.repositories import audit
 from app.repositories import documents as repository
 from app.repositories.queue import JobQueue
 from app.repositories.storage import FileStorage
@@ -81,6 +82,10 @@ def joined(pieces: list[Part]) -> list[Part]:
     return sections
 
 
+def _record(connection: Connection, admin: Principal, action: str, document_id: UUID) -> None:
+    audit.record(connection, admin.tenant_id, admin.subject, action, document_id)
+
+
 class DocumentService:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
@@ -114,6 +119,10 @@ class DocumentService:
             rows = repository.list_all(connection)
         return [ManagedDocument.model_validate(dict(row)) for row in rows]
 
+    def departments(self, admin: Principal) -> list[str]:
+        with tenant_transaction(self._engine, admin.tenant_id) as connection:
+            return repository.department_codes(connection)
+
     def set_departments(self, admin: Principal, document_id: UUID, codes: list[str]) -> None:
         wanted = set(codes)
         # An error inside the transaction rolls all of it back.
@@ -124,6 +133,7 @@ class DocumentService:
             if len(departments) != len(wanted):
                 raise UnknownDepartment
             repository.replace_departments(connection, admin.tenant_id, document_id, departments)
+            _record(connection, admin, "document.departments", document_id)
 
     def upload(
         self,
@@ -167,6 +177,7 @@ class DocumentService:
                     content_type=content_type,
                     size_bytes=size,
                 )
+                _record(connection, admin, "document.upload", document_id)
         except Exception:
             storage.delete(key)
             raise
@@ -209,6 +220,7 @@ class DocumentService:
                     size_bytes=size,
                 )
                 row = repository.managed(connection, document_id)
+                _record(connection, admin, "document.replace", document_id)
         except Exception:
             storage.delete(key)
             raise
@@ -219,6 +231,7 @@ class DocumentService:
         with tenant_transaction(self._engine, admin.tenant_id) as connection:
             if not repository.mark_deleted(connection, document_id):
                 raise DocumentNotFound
+            _record(connection, admin, "document.delete", document_id)
 
     def _enqueue(self, queue: JobQueue, tenant_id: UUID, version_id: UUID) -> None:
         try:

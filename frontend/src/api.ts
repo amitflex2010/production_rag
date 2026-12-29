@@ -45,12 +45,17 @@ type Event =
   | { type: "text"; text: string }
   | ({ type: "done" } & Outcome);
 
-async function request(token: string, path: string, body?: object): Promise<Response> {
+async function request(
+  token: string,
+  path: string,
+  { method, body }: { method?: string; body?: object } = {},
+): Promise<Response> {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-  const init: RequestInit = { headers };
-  if (body) {
+  const init: RequestInit = { headers, method: method ?? (body ? "POST" : "GET") };
+  // A form sets its own content type, with the boundary in it.
+  if (body instanceof FormData) init.body = body;
+  else if (body) {
     headers["Content-Type"] = "application/json";
-    init.method = "POST";
     init.body = JSON.stringify(body);
   }
   const response = await fetch(`/api${path}`, init);
@@ -69,8 +74,7 @@ export async function ask(
   onText: (text: string) => void,
 ): Promise<Outcome> {
   const response = await request(token, "/questions/stream", {
-    question,
-    conversation_id: conversation,
+    body: { question, conversation_id: conversation },
   });
   if (!response.body) throw new Error("No reply");
   const reader = response.body.getReader();
@@ -105,4 +109,51 @@ export async function chats(token: string): Promise<Chat[]> {
 export async function chatTurns(token: string, id: string): Promise<Turn[]> {
   const response = await request(token, `/conversations/${encodeURIComponent(id)}`);
   return ((await response.json()) as { turns: Turn[] }).turns;
+}
+
+export interface ManagedDocument {
+  id: string;
+  title: string;
+  departments: string[];
+  /** Of the newest file. */
+  status: "queued" | "processing" | "ready" | "failed" | null;
+  error: string | null;
+  /** A file is being used in answers; a newer one may still be processing or have failed. */
+  in_use: boolean;
+}
+
+const documentPath = (id: string) => `/admin/documents/${encodeURIComponent(id)}`;
+
+export async function roles(token: string): Promise<string[]> {
+  const response = await request(token, "/me");
+  return ((await response.json()) as { roles: string[] }).roles;
+}
+
+export async function departments(token: string): Promise<string[]> {
+  const response = await request(token, "/admin/departments");
+  return (await response.json()) as string[];
+}
+
+export async function managedDocuments(token: string): Promise<ManagedDocument[]> {
+  const response = await request(token, "/admin/documents");
+  return (await response.json()) as ManagedDocument[];
+}
+
+export async function upload(token: string, form: FormData): Promise<void> {
+  await request(token, "/admin/documents", { body: form });
+}
+
+export async function replaceFile(token: string, id: string, file: File): Promise<void> {
+  const form = new FormData();
+  form.append("file", file);
+  await request(token, `${documentPath(id)}/versions`, { body: form });
+}
+
+export async function setDepartments(token: string, id: string, codes: string[]): Promise<void> {
+  const body = { departments: codes };
+  await request(token, `${documentPath(id)}/departments`, { method: "PUT", body });
+}
+
+export async function deleteDocument(token: string, id: string): Promise<void> {
+  await request(token, documentPath(id), { method: "DELETE" });
 }

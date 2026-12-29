@@ -146,6 +146,11 @@ def managed(connection: Connection, document_id: UUID) -> RowMapping:
     return next(row for row in list_all(connection) if row["id"] == document_id)
 
 
+def department_codes(connection: Connection) -> list[str]:
+    query = text("SELECT code FROM departments ORDER BY code")
+    return list(connection.execute(query).scalars())
+
+
 def department_ids(connection: Connection, codes: set[str]) -> list[UUID]:
     query = text("SELECT id FROM departments WHERE code = ANY(:codes)")
     return list(connection.execute(query, {"codes": list(codes)}).scalars())

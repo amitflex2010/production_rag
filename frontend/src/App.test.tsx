@@ -6,6 +6,7 @@ import type { Auth, Session } from "./auth";
 
 afterEach(() => {
   lists = [[]];
+  roles = ["employee"];
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -51,6 +52,8 @@ function answer(text: string, sources: object[] = [SOURCE]): Response {
 
 // What the list of saved chats returns, one entry per request; the last one repeats.
 let lists: object[][] = [[]];
+// The signed-in user's roles, asked for once per sign-in.
+let roles = ["employee"];
 
 // The list is answered apart, so that the recorded calls are the ones a test is about.
 function replies(...responses: Response[]) {
@@ -59,6 +62,7 @@ function replies(...responses: Response[]) {
     return next ? Promise.resolve(next) : Promise.reject(new Error("no reply left"));
   });
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (url === "/api/me") return Promise.resolve(Response.json({ roles }));
     if (url !== "/api/conversations") return fetch(url, init);
     return Promise.resolve(Response.json(lists.length > 1 ? lists.shift() : lists[0]));
   });
@@ -385,4 +389,28 @@ test.each([
   await ask("How much holiday?");
 
   await screen.findByText(message);
+});
+
+test("only an administrator is offered the documents screen", async () => {
+  replies();
+  const { unmount } = render(<App auth={fakeAuth()} />);
+  await screen.findByLabelText("Your question");
+  expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
+  unmount();
+
+  roles = ["employee", "admin"];
+  // The screen asks for both lists at once, so they are answered by address.
+  vi.stubGlobal("fetch", (url: string) => {
+    if (url === "/api/me") return Promise.resolve(Response.json({ roles }));
+    const reply = url === "/api/admin/departments" ? ["HR", "IT"] : [];
+    return Promise.resolve(Response.json(reply));
+  });
+  render(<App auth={fakeAuth()} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Documents" }));
+
+  await screen.findByRole("button", { name: "Upload" });
+  expect(screen.queryByLabelText("Your question")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+  expect(screen.getByLabelText("Your question")).toBeTruthy();
 });
