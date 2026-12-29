@@ -68,6 +68,15 @@ def visible_ids(connection: Connection, ids: list[UUID], codes: list[str]) -> se
     return set(connection.execute(query).scalars())
 
 
+def ready_titles(connection: Connection) -> set[str]:
+    """Every searchable document of the tenant. For development tools, not for users: no
+    department is checked."""
+    query = select(documents.c.title).where(
+        documents.c.deleted_at.is_(None), documents.c.current_version_id.is_not(None)
+    )
+    return set(connection.execute(query).scalars())
+
+
 def get_visible(connection: Connection, document_id: UUID, codes: list[str]) -> RowMapping | None:
     query = select(documents.c.id, documents.c.title).where(
         documents.c.id == document_id, visible_to(codes)

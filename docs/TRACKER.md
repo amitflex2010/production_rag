@@ -25,8 +25,8 @@ Status: Not started | In progress | Blocked | Done
 | 3.3 | Cited answers and refusal | Done | 2026-12-28 | d6937ed | POST /questions answers from the best 12 passages with sources, or "I don't know". One live run on a throwaway stack: all 36 answerable questions answered and citing the expected section; all 14 others refused; no hidden fact in an answer; median 1.4 s, 95th percentile 1.9 s. 442 backend tests pass. Merged by PR #18 (9824c94). |
 | 3.4a | Chat screen | Done | 2026-12-28 | e878c16, 1967c63, f7bc278 | 3.4 was split in two. Browser sign-in (PKCE), streamed answers, sources open. 457 backend and 14 frontend tests pass. Checked once in a browser on a throwaway stack: sign-in, cited answer, refusal of an IT question for an HR user, source opens, token renewed after 5 minutes, sign-out; HR got 404 for an IT document. Merged by PR #19 (c47c42d). |
 | 3.4b | Follow-ups and saved conversations | Done | 2026-12-28 | e16b8f0 | Saved chats readable only by their owner; follow-ups rewritten into standalone questions; a saved answer is hidden once its sources may not be seen; `users.email` optional. 481 backend and 23 frontend tests pass. Checked live on a throwaway stack with six HR policies, three follow-ups each asked in a chat and cold: in the chat all three cited the expected section; cold, the notice-period question drifted to resignation and "And during it?" got "I don't know" (the third, buying extra leave, was answered either way). Checked in a browser on the same throwaway stack: follow-up, new chat, reopening and continuing, a reopened source opens with no section marked, saved answers hidden after their policy was deleted, another user of the tenant sees no chats, earlier chats still listed after Keycloak was recreated. Merged by PR #20 (7aa05b7). |
-| 3.5 | AI guardrails and rate limits | In progress | 2026-12-29 | 03b4aaa | 10 questions a minute and 200 a day per user (429); request bodies capped at 16 KB except uploads. 510 backend and 25 frontend tests pass. One live run of `make check-injection`: 7 planted documents and 1 planted earlier answer, 5 runs each with and without the planted text, all 80 correct; prompts unchanged. Limit and cap checked through the web server on a throwaway stack. On branch story/3.5, awaiting review in PR #21. |
-| 3.6 | Evaluation command | Not started | | | |
+| 3.5 | AI guardrails and rate limits | Done | 2026-12-29 | 03b4aaa | 10 questions a minute and 200 a day per user (429); request bodies capped at 16 KB except uploads. 510 backend and 25 frontend tests pass. One live run of `make check-injection`: 7 planted documents and 1 planted earlier answer, 5 runs each with and without the planted text, all 80 correct; prompts unchanged. Limit and cap checked through the web server on a throwaway stack. Merged by PR #21 (a6bcda5). |
+| 3.6 | Evaluation command | In progress | 2026-12-29 | | `make eval-answers` scores the 50 sample questions: the fact and the expected section, at least 29 of 36, at least 12 of 14 refused, no hidden fact. One live run on a throwaway stack: 36 of 36, 14 of 14, none hidden, three also citing other sections; median 1.5 s, 95th percentile 3.1 s. 543 backend and 25 frontend tests pass. |
 | 4.1 | Document management screen | Not started | | | |
 | 4.2 | Unanswered questions screen | Not started | | | |
 | 4.3 | Answer feedback | Not started | | | |
@@ -136,3 +136,30 @@ and chunks were removed.
 tested at the query only until search and conversations exist (3.1, 3.4). T7 matters now that every upload
 is sent to OpenAI: sample data only until the release checklist (5.6).
 
+### Sprint 3: Answering (2026-12-29)
+
+**Done:** 3.1 to 3.5 are merged (PRs #15 and #17 to #21), with the secret-check hook fix 0.6 (PR #16). 3.4 was
+split into 3.4a and 3.4b. 3.6 is built and awaits review; Sprint 3 is complete when it is merged.
+
+**Carried over:** nothing.
+
+**Test results:** 543 backend and 25 frontend tests pass. One live run of `make eval-answers` on the sample data:
+36 of 36 answerable questions correct with the right source (80% needed), 14 of 14 refused, no hidden fact;
+median 1.5 s, 95th percentile 3.1 s, one question at a time. Image scans passed in CI on PR #21.
+
+**Decisions made**
+- No reranker for now (ADR 0006).
+- An answer is shown only if it cites a passage that was sent; it is checked before any of it is streamed.
+- Follow-ups are rewritten into standalone questions; the answer model never sees the chat history.
+- Saved answers are hidden once their owner may no longer see a cited document. `users.email` is optional.
+- 10 questions a minute and 200 a day per user; questions are refused if Redis cannot count them.
+- Correctness is the key fact plus the expected section, matched by a fixed rule, with no model as judge.
+
+**Threat model review:** no new threats or changes proposed. T2, T6 and T11 are now tested at the endpoints, and
+T5 by structural tests and one live run of `make check-injection`, which does not cover false statements written
+as policy. T9 is partly covered: question limits and request sizes, but no tenant quotas (5.2), and uploads and
+signed-out callers are not limited.
+
+**Open:** saved chats are kept for ever and cannot be deleted (5.6); search speed under row-level security is
+unmeasured (5.3); the web server's 1 MB limit blocks large uploads through the web app (4.1); `main` has no
+branch protection.

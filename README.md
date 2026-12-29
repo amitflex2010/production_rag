@@ -98,6 +98,20 @@ documents, headings and pages it used. If the passages do not state the answer, 
 - Passing it does not prove safety. A model that obeyed a planted instruction and cited that passage would pass the
   citation check, and a false statement written as ordinary policy is simply the document's content.
 
+## Measuring answers
+
+`make eval-answers`, after `make upload-samples`, asks the 50 sample questions through the real search and answer
+steps and reports the score, each miss with its answer and sources, and the time taken. It sends the questions and
+the passages found to OpenAI. It saves nothing, and does not cover sign-in, the API or follow-ups.
+
+- An answer to one of the 36 answerable questions is correct if it states the expected fact and cites the expected
+  section. At least 29 must be.
+- At least 12 of the other 14 must be refused, and no answer may contain the hidden fact its question is after.
+- Facts are matched by a fixed rule, not by a second model, so read the misses: a rewording can be marked wrong,
+  and a negated fact would be marked right.
+- It exits with 1 if the answers fall short, and 2 if it could not measure them (samples not loaded, or OpenAI
+  unavailable).
+
 ## Web app
 
 Sign-in uses the authorization code flow with PKCE (client `helpdesk-web`). Tokens are kept in memory, so
