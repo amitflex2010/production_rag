@@ -13,12 +13,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from app.api.auth import get_verifier
-from app.api.questions import get_answer_model, get_question_embedder
+from app.api.questions import get_answer_model, get_limiter, get_question_embedder
 from app.main import app
 from app.repositories.answerer import AnswerUnavailable, ModelReply, Source, Turn
 from app.services.auth import TokenVerifier
 from app.services.conversations import HIDDEN, TURNS
 from app.services.search import MAX_QUESTION
+from tests.test_questions import Unlimited
 from tests.test_search import Questions, add, admin_db  # noqa: F401
 from tests.tokens import AUDIENCE, ISSUER, OTHER_TENANT, StaticKeys, token
 
@@ -60,6 +61,7 @@ def client(admin_db: Engine, model: Model, embedder: Questions) -> Iterator[Test
     app.dependency_overrides[get_verifier] = lambda: TokenVerifier(ISSUER, AUDIENCE, StaticKeys())
     app.dependency_overrides[get_question_embedder] = lambda: embedder
     app.dependency_overrides[get_answer_model] = lambda: model
+    app.dependency_overrides[get_limiter] = Unlimited
     yield TestClient(app)
     app.dependency_overrides.clear()
 

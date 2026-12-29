@@ -5,13 +5,14 @@ import json
 import logging
 from collections.abc import Iterator, Sequence
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from app.api.auth import get_verifier
-from app.api.questions import get_answer_model, get_question_embedder
+from app.api.questions import get_answer_model, get_limiter, get_question_embedder
 from app.main import app
 from app.repositories.answerer import AnswerUnavailable, ModelReply, Source
 from app.repositories.embedder import EmbeddingRejected, EmbeddingUnavailable
@@ -20,6 +21,11 @@ from app.services.questions import PASSAGES, REFUSAL
 from app.services.search import MAX_QUESTION
 from tests.test_search import Questions, add, admin_db  # noqa: F401
 from tests.tokens import AUDIENCE, ISSUER, OTHER_TENANT, StaticKeys, token
+
+
+class Unlimited:
+    def seconds_to_wait(self, tenant_id: UUID, subject: str) -> int:
+        return 0
 
 
 class Model:
@@ -50,6 +56,7 @@ def client(admin_db: Engine, model: Model, embedder: Questions) -> Iterator[Test
     app.dependency_overrides[get_verifier] = lambda: TokenVerifier(ISSUER, AUDIENCE, StaticKeys())
     app.dependency_overrides[get_question_embedder] = lambda: embedder
     app.dependency_overrides[get_answer_model] = lambda: model
+    app.dependency_overrides[get_limiter] = Unlimited
     yield TestClient(app)
     app.dependency_overrides.clear()
 

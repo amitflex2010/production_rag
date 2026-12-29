@@ -374,3 +374,15 @@ test("one person's chats are gone after their sign-in ends", async () => {
   await screen.findByRole("button", { name: "Sign in" });
   expect(screen.queryByRole("button", { name: "How much holiday?" })).toBeNull();
 });
+
+test.each([
+  ["40", "You have asked too many questions. Please try again in a minute."],
+  ["3600", "You have asked too many questions. Please try again later."],
+])("being over the limit for %s seconds says when to return", async (seconds, message) => {
+  replies(new Response("{}", { status: 429, headers: { "Retry-After": seconds } }));
+  render(<App auth={fakeAuth()} />);
+
+  await ask("How much holiday?");
+
+  await screen.findByText(message);
+});

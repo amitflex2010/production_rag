@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 
 from app.api import documents, health, me, questions
+from app.api.body_limit import BodyLimit
 from app.settings import settings
 
 app = FastAPI(title=settings.name)
+app.add_middleware(BodyLimit)
 app.include_router(health.router)
 app.include_router(me.router)
 app.include_router(questions.router)

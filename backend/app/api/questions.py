@@ -23,6 +23,7 @@ from app.repositories.embedder import (
     EmbeddingUnavailable,
     OpenAIEmbedder,
 )
+from app.repositories.limiter import LimiterUnavailable, RateLimiter, RedisLimiter
 from app.services.conversations import (
     Conversation,
     ConversationFailed,
@@ -32,12 +33,18 @@ from app.services.conversations import (
 )
 from app.services.questions import Answer, QuestionService
 from app.services.search import InvalidQuestion, SearchFailed, SearchService
-from app.settings import AnswerSettings, EmbeddingSettings
+from app.settings import (
+    AnswerSettings,
+    EmbeddingSettings,
+    QuestionSettings,
+    QueueSettings,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 # Between the words of a streamed answer, so that they can be seen to arrive.
 PIECE_SECONDS = 0.02
+UNAVAILABLE = "Answers are temporarily unavailable"
 
 
 @lru_cache
@@ -64,6 +71,31 @@ def get_answer_model() -> AnswerModel:
         timeout_seconds=settings.timeout_seconds,
         retries=settings.retries,
     )
+
+
+@lru_cache
+def get_limiter() -> RateLimiter:
+    settings = QuestionSettings()
+    limits = [(settings.per_minute, 60), (settings.per_day, 24 * 60 * 60)]
+    return RedisLimiter(QueueSettings().url, limits)
+
+
+def within_limit(
+    principal: CurrentPrincipal, limiter: Annotated[RateLimiter, Depends(get_limiter)]
+) -> None:
+    """Counted before anything that costs money, whether or not the question then succeeds."""
+    try:
+        wait = limiter.seconds_to_wait(principal.tenant_id, principal.subject)
+    except LimiterUnavailable as error:
+        # Without a count there is no limit on cost, so nothing is asked.
+        logger.warning("Questions could not be counted: %s", error)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNAVAILABLE) from None
+    if wait:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many questions",
+            {"Retry-After": str(wait)},
+        )
 
 
 def get_question_service(
@@ -114,12 +146,10 @@ def _reported() -> Iterator[None]:
         # The embedder's messages are written for files, so only the kind of failure is logged.
         reason = str(error) if isinstance(error, AnswerUnavailable) else type(error).__name__
         logger.warning("A question could not be answered: %s", reason)
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Answers are temporarily unavailable"
-        ) from None
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNAVAILABLE) from None
 
 
-@router.post("/questions")
+@router.post("/questions", dependencies=[Depends(within_limit)])
 def ask_question(
     body: Question,
     principal: CurrentPrincipal,
@@ -166,7 +196,7 @@ async def _streamed(answer: Answer, conversation_id: UUID) -> AsyncIterator[str]
     yield json.dumps(done, default=str) + "\n"
 
 
-@router.post("/questions/stream")
+@router.post("/questions/stream", dependencies=[Depends(within_limit)])
 def stream_answer(
     body: StreamedQuestion, principal: CurrentPrincipal, service: Conversations
 ) -> StreamingResponse:

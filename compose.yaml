@@ -105,6 +105,9 @@ services:
       EMBEDDING_TIMEOUT_SECONDS: "10"
       EMBEDDING_RETRIES: "1"
       ANSWER_API_KEY: ${HELPDESK_OPENAI_API_KEY:-}
+      # Per user. Questions are refused if Redis cannot count them.
+      QUESTIONS_PER_MINUTE: ${HELPDESK_QUESTIONS_PER_MINUTE:-10}
+      QUESTIONS_PER_DAY: ${HELPDESK_QUESTIONS_PER_DAY:-200}
       AUTH_ISSUER: http://127.0.0.1:8080/realms/helpdesk
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs

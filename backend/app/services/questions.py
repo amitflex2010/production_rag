@@ -5,11 +5,12 @@ retrieved, not that it supports the answer.
 """
 
 from dataclasses import dataclass
+from typing import Protocol
 from uuid import UUID
 
 from app.repositories.answerer import AnswerModel, Source
 from app.services.auth import Principal
-from app.services.search import SearchService, clean
+from app.services.search import Passage, clean
 
 # How many of the best passages the model is given (ADR 0006).
 PASSAGES = 12
@@ -31,8 +32,12 @@ class Answer:
     sources: list[Cited]
 
 
+class Search(Protocol):
+    def search(self, principal: Principal, question: str) -> list[Passage]: ...
+
+
 class QuestionService:
-    def __init__(self, search: SearchService, model: AnswerModel) -> None:
+    def __init__(self, search: Search, model: AnswerModel) -> None:
         self._search = search
         self._model = model
 

@@ -94,6 +94,15 @@ class AnswerSettings(BaseSettings):
     retries: int = Field(default=1, ge=0, le=5)
 
 
+class QuestionSettings(BaseSettings):
+    """How many questions one user may ask, from QUESTIONS_* variables."""
+
+    model_config = SettingsConfigDict(env_prefix="QUESTIONS_")
+
+    per_minute: int = Field(default=10, ge=1)
+    per_day: int = Field(default=200, ge=1)
+
+
 class AuthSettings(BaseSettings):
     """How to check tokens, from AUTH_* variables."""
 

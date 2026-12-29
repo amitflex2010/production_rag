@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images hooks seed upload-samples eval-search record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-keycloak
+.PHONY: check lint typecheck test images hooks seed upload-samples eval-search check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -53,6 +53,11 @@ upload-samples: seed
 # Development only: measures search on the sample questions. Run upload-samples first.
 eval-search:
 	docker compose run --build --rm -v "$(CURDIR)/backend/samples:/srv/samples:ro" worker python -m app.search_eval /srv/samples
+
+# Development only: measures what planted instructions do to the live answer model. Sends the
+# invented cases in backend/attacks to OpenAI.
+check-injection:
+	docker compose run --build --rm --no-deps -v "$(CURDIR)/backend/attacks:/srv/attacks:ro" api python -m app.injection_check /srv/attacks/cases.json
 
 # Development only: records the sample vectors the tests use. Sends the sample data to OpenAI.
 record-vectors:
