@@ -67,6 +67,18 @@ class WorkerSettings(BaseSettings):
     sweep_seconds: int = Field(default=60, ge=1)
 
 
+class MailSettings(BaseSettings):
+    """The mail server, from MAIL_* variables. Only the worker reads these."""
+
+    model_config = SettingsConfigDict(env_prefix="MAIL_")
+
+    # None: tickets are kept and their email waits.
+    host: str | None = None
+    port: int = 1025
+    sender: str = "helpdesk@helpdesk.example"
+    timeout_seconds: float = Field(default=10, gt=0, le=30)
+
+
 class EmbeddingSettings(BaseSettings):
     """The embedding model, from EMBEDDING_* variables, for the worker and the API."""
 

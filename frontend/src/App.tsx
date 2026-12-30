@@ -14,6 +14,7 @@ import {
 } from "./api";
 import type { Auth, Session } from "./auth";
 import { Documents } from "./Documents";
+import { Escalate } from "./Escalate";
 import { Feedback } from "./Feedback";
 import { Ratings } from "./Ratings";
 import { Unanswered } from "./Unanswered";
@@ -366,6 +367,16 @@ export function App({ auth }: { auth: Auth }) {
                       </li>
                     ))}
                   </ul>
+                )}
+                {exchange.answerId && (
+                  <Escalate
+                    key={`escalate-${exchange.answerId}`}
+                    answerId={exchange.answerId}
+                    token={token}
+                    onEnded={() => {
+                      end(ENDED);
+                    }}
+                  />
                 )}
                 {exchange.answerId && (
                   <Feedback

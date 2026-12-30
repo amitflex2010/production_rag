@@ -28,3 +28,8 @@ department the administrator is not in.
 T11 exception (story 4.3, accepted 2026-12-30): administrators also read rated questions and comments, without names,
 and the answer only where their departments allow every cited document. The buttons say so. The question and comment
 are shown whatever the departments, so either can carry a detail from a document the administrator may not read.
+
+Escalation (story 4.4, accepted 2026-12-30): a person's verified address and question leave the app by email, to
+their own tenant's support address, after they are shown both and confirm. The answer is not sent. A rewritten
+follow-up question can carry a detail from an earlier answer. The local inbox has no encryption or sign-in:
+a real mail server needs both (5.6).

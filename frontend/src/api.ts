@@ -209,3 +209,22 @@ export async function ratedAnswers(token: string, includeGood: boolean): Promise
   const response = await request(token, `/admin/ratings${query}`);
   return (await response.json()) as RatedAnswer[];
 }
+
+export interface Escalation {
+  question: string;
+  email: string;
+  recipient: string;
+  /** Someone was already asked about this answer. */
+  raised: boolean;
+}
+
+const escalationPath = (id: string) => `/answers/${encodeURIComponent(id)}/escalation`;
+
+export async function escalationPreview(token: string, id: string): Promise<Escalation> {
+  const response = await request(token, escalationPath(id));
+  return (await response.json()) as Escalation;
+}
+
+export async function escalate(token: string, id: string): Promise<void> {
+  await request(token, escalationPath(id), { method: "POST" });
+}

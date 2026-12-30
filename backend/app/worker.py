@@ -13,10 +13,25 @@ import dramatiq
 
 from app.repositories.database import get_engine
 from app.repositories.embedder import OpenAIEmbedder
-from app.repositories.queue import ACTOR_NAME, QUEUE_NAME, DramatiqQueue, make_broker
+from app.repositories.mailer import SmtpMailer
+from app.repositories.queue import (
+    ACTOR_NAME,
+    EMAIL_QUEUE_NAME,
+    QUEUE_NAME,
+    TICKET_ACTOR_NAME,
+    DramatiqQueue,
+    make_broker,
+)
 from app.repositories.storage import LocalStorage
+from app.services.escalation import requeue_unsent, send_ticket
 from app.services.processing import MAX_ATTEMPTS, process, requeue_pending
-from app.settings import EmbeddingSettings, QueueSettings, StorageSettings, WorkerSettings
+from app.settings import (
+    EmbeddingSettings,
+    MailSettings,
+    QueueSettings,
+    StorageSettings,
+    WorkerSettings,
+)
 
 logger = logging.getLogger(__name__)
 settings = WorkerSettings()
@@ -30,6 +45,8 @@ embedder = OpenAIEmbedder(
     timeout_seconds=embedding.timeout_seconds,
     retries=embedding.retries,
 )
+mail = MailSettings()
+mailer = SmtpMailer(mail.host, mail.port, mail.sender, timeout_seconds=mail.timeout_seconds)
 
 
 def _sweep() -> None:
@@ -46,6 +63,12 @@ def _sweep() -> None:
                 logger.info("Queued %d waiting versions again", found)
         except Exception as error:  # keep sweeping; the database or Redis may be restarting
             logger.warning("Looking for waiting versions failed (%s)", type(error).__name__)
+        try:
+            unsent = requeue_unsent(get_engine(), queue, older_than_seconds=settings.queued_seconds)
+            if unsent:
+                logger.info("Queued %d unsent tickets again", unsent)
+        except Exception as error:
+            logger.warning("Looking for unsent tickets failed (%s)", type(error).__name__)
         time.sleep(settings.sweep_seconds)
 
 
@@ -77,3 +100,15 @@ def process_version(tenant_id: str, version_id: str) -> None:
         UUID(version_id),
         stale_seconds=settings.stale_seconds,
     )
+
+
+@dramatiq.actor(
+    actor_name=TICKET_ACTOR_NAME,
+    queue_name=EMAIL_QUEUE_NAME,
+    max_retries=MAX_ATTEMPTS - 1,
+    min_backoff=settings.retry_min_ms,
+    max_backoff=settings.retry_max_ms,
+    time_limit=60_000,
+)
+def email_ticket(tenant_id: str, ticket_id: str) -> None:
+    send_ticket(get_engine(), mailer, UUID(tenant_id), UUID(ticket_id))

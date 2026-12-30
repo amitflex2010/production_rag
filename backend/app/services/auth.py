@@ -4,7 +4,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 import jwt
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 KNOWN_ROLES = frozenset({"admin", "employee"})
 CLOCK_SKEW_SECONDS = 10
@@ -29,6 +29,8 @@ class Principal(BaseModel):
     tenant_id: UUID
     departments: list[str]
     roles: list[str]
+    # Only an address the identity provider has verified. Left out of anything that is returned.
+    email: str | None = Field(default=None, exclude=True)
 
 
 class TokenVerifier:
@@ -57,6 +59,7 @@ class TokenVerifier:
                 tenant_id=claims.get("tenant_id"),
                 departments=claims.get("departments", []),
                 roles=claims.get("roles", []),
+                email=claims.get("email") if claims.get("email_verified") is True else None,
             )
         except (jwt.PyJWTError, ValidationError) as error:
             raise InvalidToken from error

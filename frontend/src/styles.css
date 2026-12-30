@@ -85,6 +85,10 @@ li p {
   overflow-wrap: anywhere;
 }
 
+blockquote {
+  overflow-wrap: anywhere;
+}
+
 li h3 {
   margin: 0;
   overflow-wrap: anywhere;
