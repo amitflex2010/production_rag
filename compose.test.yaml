@@ -48,6 +48,9 @@ services:
       retries: 60
       start_period: 20s
 
+  mailpit:
+    build: ./docker/mailpit
+
   api-test:
     build:
       context: ./backend
@@ -62,7 +65,10 @@ services:
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
       SAMPLE_USER_PASSWORD: throwaway
       QUEUE_URL: redis://redis:6379/0
+      TEST_MAIL_HOST: mailpit
     depends_on:
+      mailpit:
+        condition: service_healthy
       redis:
         condition: service_healthy
       postgres:

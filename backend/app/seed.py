@@ -18,6 +18,7 @@ class Tenant(BaseModel):
     id: UUID
     name: str
     departments: list[str]
+    support_email: str | None = None
 
 
 class SeedFile(BaseModel):
@@ -29,7 +30,9 @@ def main() -> None:
     engine = create_engine(database_url(), hide_parameters=True)
     with engine.begin() as connection:  # all or nothing
         for tenant in data.tenants:
-            ensure_tenant(connection, tenant.id, tenant.name, tenant.departments)
+            ensure_tenant(
+                connection, tenant.id, tenant.name, tenant.departments, tenant.support_email
+            )
     engine.dispose()
     print(f"Seeded {len(data.tenants)} tenants.")
 

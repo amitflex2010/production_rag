@@ -550,3 +550,12 @@ test("an administrator can open the ratings", async () => {
 
   expect(await screen.findByText("No ratings to show.")).toBeTruthy();
 });
+
+test("each saved answer offers to ask a person", async () => {
+  replies(rated("m1", "25 days."));
+  render(<App auth={fakeAuth()} />);
+
+  await ask("How much holiday?");
+
+  expect(await screen.findByRole("button", { name: "Ask a person" })).toBeTruthy();
+});
