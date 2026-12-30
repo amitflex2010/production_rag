@@ -157,3 +157,19 @@ export async function setDepartments(token: string, id: string, codes: string[])
 export async function deleteDocument(token: string, id: string): Promise<void> {
   await request(token, documentPath(id), { method: "DELETE" });
 }
+
+export interface UnansweredQuestion {
+  id: string;
+  question: string;
+  asked_at: string;
+}
+
+export async function unansweredQuestions(token: string): Promise<UnansweredQuestion[]> {
+  const response = await request(token, "/admin/questions");
+  return (await response.json()) as UnansweredQuestion[];
+}
+
+export async function resolveQuestion(token: string, id: string): Promise<void> {
+  const path = `/admin/questions/${encodeURIComponent(id)}/resolve`;
+  await request(token, path, { method: "POST" });
+}

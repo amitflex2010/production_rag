@@ -4,7 +4,11 @@ Status: Accepted | Date: 2026-12-26
 Rules: every tenant-owned table has `tenant_id`; child rows link with `(tenant_id, id)`; departments for a user come from the token; `documents.current_version_id` switches versions in one update.
 
 Access and lifecycle rules:
-- A conversation is readable only by its owner.
+- A conversation is readable only by its owner. One exception (story 4.2, accepted 2026-12-29): administrators of
+  the same tenant read the text and time of questions that could not be answered, never who asked or the rest of the
+  conversation. A follow-up is shown as
+  rewritten from the earlier questions and answers, so it can carry details of either, including from documents of
+  departments the administrator is not in.
 - A saved answer is hidden from its owner once they may no longer see a document it cites (story 3.4b).
 - A document with no department is visible to nobody in answers. Admins manage all documents, but their answers use only their own departments.
 - Deleting a document also removes its files and chunks. Saved `sources` keep only the document id and title.
@@ -72,6 +76,7 @@ CREATE TABLE messages (
   role text NOT NULL CHECK (role IN ('user','assistant')), content text NOT NULL,
   sources jsonb, answered boolean, tokens_in int, tokens_out int, latency_ms int,
   question_id uuid, CHECK (question_id IS NULL OR role = 'assistant'),
+  searched_as text, resolved_at timestamptz, -- story 4.2; only an unanswered one is resolved (CHECK)
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, conversation_id, id),
   FOREIGN KEY (tenant_id, conversation_id) REFERENCES conversations ON DELETE CASCADE,

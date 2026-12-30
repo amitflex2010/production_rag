@@ -19,3 +19,8 @@ Trust boundaries: browser to API; uploaded files to workers; app to database; ap
 | T11 | A user reads a colleague's conversation | Conversations are readable only by their owner | Another user of the same tenant requests the conversation | 1.4, 3.4 |
 
 Remaining risk: prompt injection cannot be fully prevented; limiting what the model can do reduces the impact. Review this file at the end of each sprint.
+
+T11 exception (story 4.2, accepted 2026-12-29): a tenant's administrators read unanswered questions, without names.
+The text itself can identify someone or be sensitive; the chat screen says administrators may read such questions.
+A rewritten follow-up is built from earlier questions and answers, so it can carry a detail from a document of a
+department the administrator is not in.

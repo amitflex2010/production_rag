@@ -81,6 +81,10 @@ input[type="checkbox"] {
   min-width: 0;
 }
 
+li p {
+  overflow-wrap: anywhere;
+}
+
 li h3 {
   margin: 0;
   overflow-wrap: anywhere;
