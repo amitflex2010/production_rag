@@ -183,7 +183,8 @@ a worktree.
 
 ## Continuous integration
 
-GitHub Actions runs `make check` and `make security` on pull requests to `main` and on pushes to `main`.
+GitHub Actions runs `make check` and `make security` only when started by hand (Actions, CI, Run workflow), and only
+on `main`. Pull requests are not checked there, so run both commands locally before merging.
 
 ## Checks
 
