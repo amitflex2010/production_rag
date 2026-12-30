@@ -48,7 +48,8 @@ export function Feedback({
           disabled={busy}
           aria-pressed={given === rating}
           onClick={() => {
-            void send(rating);
+            // Sending the same one again would erase the comment.
+            if (given !== rating) void send(rating);
           }}
         >
           {rating === 1 ? "Helpful" : "Not helpful"}

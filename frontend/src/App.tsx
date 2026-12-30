@@ -374,7 +374,10 @@ export function App({ auth }: { auth: Auth }) {
                     given={exchange.rating}
                     token={token}
                     onRated={(rating) => {
-                      change(exchange.id, () => ({ rating }));
+                      // By answer, not position: another chat may be open by now.
+                      setExchanges((all) =>
+                        all.map((e) => (e.answerId === exchange.answerId ? { ...e, rating } : e)),
+                      );
                     }}
                     onEnded={() => {
                       end(ENDED);
