@@ -1,10 +1,9 @@
 name: CI
 
+# Started by hand only, to stay within the monthly Actions limit: Actions > CI > Run workflow,
+# or "gh workflow run CI --ref main". Nothing is checked automatically.
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,6 +15,8 @@ concurrency:
 jobs:
   checks:
     name: Checks and security scans
+    # Only main is built. A run started on another branch is skipped.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
