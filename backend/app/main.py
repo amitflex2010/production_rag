@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import documents, health, me, questions, unanswered
+from app.api import documents, feedback, health, me, questions, unanswered
 from app.api.body_limit import BodyLimit
 from app.settings import settings
 
@@ -13,3 +13,5 @@ app.include_router(documents.router)
 app.include_router(documents.admin_router)
 app.include_router(documents.departments_router)
 app.include_router(unanswered.admin_router)
+app.include_router(feedback.router)
+app.include_router(feedback.admin_router)

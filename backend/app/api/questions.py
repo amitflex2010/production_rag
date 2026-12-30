@@ -181,7 +181,7 @@ def read_conversation(
         return service.open(principal, conversation_id)
 
 
-async def _streamed(answer: Answer, conversation_id: UUID) -> AsyncIterator[str]:
+async def _streamed(answer: Answer, conversation_id: UUID, answer_id: UUID) -> AsyncIterator[str]:
     """One JSON object per line: the conversation, the text in pieces, then what it rests on."""
     # First, so that a reply that breaks off can still be followed up in the same conversation.
     yield json.dumps({"type": "conversation", "id": str(conversation_id)}) + "\n"
@@ -192,6 +192,8 @@ async def _streamed(answer: Answer, conversation_id: UUID) -> AsyncIterator[str]
         "type": "done",
         "answered": answer.answered,
         "sources": [asdict(source) for source in answer.sources],
+        # What a rating refers to.
+        "message_id": answer_id,
     }
     yield json.dumps(done, default=str) + "\n"
 
@@ -203,10 +205,12 @@ def stream_answer(
     # The whole answer is checked and saved before the first byte, so a failure is still an
     # error status.
     with _reported():
-        answer, conversation_id = service.ask(principal, body.question, body.conversation_id)
+        answer, conversation_id, answer_id = service.ask(
+            principal, body.question, body.conversation_id
+        )
     # nginx would otherwise hold the pieces back.
     return StreamingResponse(
-        _streamed(answer, conversation_id),
+        _streamed(answer, conversation_id, answer_id),
         media_type="application/x-ndjson",
         headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
     )
