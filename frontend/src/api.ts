@@ -14,6 +14,9 @@ export interface Chat {
 }
 
 export interface Turn {
+  id: string;
+  rating: Rating | null;
+  hidden: boolean;
   question: string;
   answer: string;
   sources: { document_id: string; title: string }[];
@@ -25,7 +28,11 @@ export interface DocumentText {
   sections: { heading: string | null; page: number | null; text: string }[];
 }
 
+export type Rating = 1 | -1;
+
 export interface Outcome {
+  /** Of the saved answer, for rating it. */
+  answerId: string;
   answered: boolean;
   sources: Source[];
 }
@@ -43,7 +50,7 @@ export class ApiError extends Error {
 type Event =
   | { type: "conversation"; id: string }
   | { type: "text"; text: string }
-  | ({ type: "done" } & Outcome);
+  | { type: "done"; answered: boolean; sources: Source[]; message_id: string };
 
 async function request(
   token: string,
@@ -87,7 +94,9 @@ export async function ask(
     pending = lines.pop() ?? "";
     for (const line of lines) {
       const event = JSON.parse(line) as Event;
-      if (event.type === "done") return { answered: event.answered, sources: event.sources };
+      if (event.type === "done") {
+        return { answerId: event.message_id, answered: event.answered, sources: event.sources };
+      }
       if (event.type === "conversation") onConversation(event.id);
       else onText(event.text);
     }
@@ -172,4 +181,31 @@ export async function unansweredQuestions(token: string): Promise<UnansweredQues
 export async function resolveQuestion(token: string, id: string): Promise<void> {
   const path = `/admin/questions/${encodeURIComponent(id)}/resolve`;
   await request(token, path, { method: "POST" });
+}
+
+export async function rateAnswer(
+  token: string,
+  id: string,
+  rating: Rating,
+  comment?: string,
+): Promise<void> {
+  const path = `/answers/${encodeURIComponent(id)}/feedback`;
+  await request(token, path, { method: "PUT", body: { rating, comment } });
+}
+
+export interface RatedAnswer {
+  id: string;
+  question: string;
+  /** Null when this administrator may not read it. */
+  answer: string | null;
+  documents: string[];
+  rating: Rating;
+  comment: string | null;
+  rated_at: string;
+}
+
+export async function ratedAnswers(token: string, includeGood: boolean): Promise<RatedAnswer[]> {
+  const query = includeGood ? "?include_good=true" : "";
+  const response = await request(token, `/admin/ratings${query}`);
+  return (await response.json()) as RatedAnswer[];
 }

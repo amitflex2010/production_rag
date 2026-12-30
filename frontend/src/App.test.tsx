@@ -434,3 +434,119 @@ test("an administrator can open the unanswered questions", async () => {
   expect(await screen.findByText("No unanswered questions.")).toBeTruthy();
   expect(screen.queryByLabelText("Your question")).toBeNull();
 });
+
+const RATED = "Administrators may read what you rate.";
+
+function rated(id: string, text: string): Response {
+  return stream([
+    { type: "conversation", id: "c1" },
+    { type: "text", text },
+    { type: "done", answered: true, sources: [SOURCE], message_id: id },
+  ]);
+}
+
+const done = () => new Response(null, { status: 204 });
+
+test("an answer can be rated helpful, and the reader is told who may see it", async () => {
+  const fetch = replies(rated("m1", "25 days."), done());
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Helpful" }));
+
+  await waitFor(() => {
+    const helpful = screen.getByRole("button", { name: "Helpful" });
+    expect(helpful.getAttribute("aria-pressed")).toBe("true");
+  });
+  expect(screen.getByText(RATED)).toBeTruthy();
+  expect(fetch.mock.calls[1]?.[0]).toBe("/api/answers/m1/feedback");
+  expect(fetch.mock.calls[1]?.[1]?.method).toBe("PUT");
+  expect(body(fetch.mock.calls[1]?.[1])).toEqual({ rating: 1 });
+});
+
+test("a poor rating can be given a comment", async () => {
+  const fetch = replies(rated("m1", "25 days."), done(), done());
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Not helpful" }));
+  const box = await screen.findByLabelText("Comment (optional)");
+  fireEvent.change(box, { target: { value: "Out of date" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send comment" }));
+
+  expect(await screen.findByText("Comment sent.")).toBeTruthy();
+  expect(body(fetch.mock.calls[2]?.[1])).toEqual({ rating: -1, comment: "Out of date" });
+
+  // Sending the same rating again would erase the comment.
+  fireEvent.click(screen.getByRole("button", { name: "Not helpful" }));
+  // A request would only be made after the token is fetched.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+test("a rating saved after another chat is opened does not mark that chat's answer", async () => {
+  lists = [[CHAT]];
+  let save: (response: Response) => void = () => undefined;
+  const slow = new Promise<Response>((resolve) => {
+    save = resolve;
+  });
+  const other = { ...SAVED, turns: [{ ...SAVED.turns[0], id: "m9", rating: null }] };
+  const queue = [Promise.resolve(rated("m1", "25 days.")), slow];
+  vi.stubGlobal("fetch", (url: string) => {
+    if (url === "/api/me") return Promise.resolve(Response.json({ roles }));
+    if (url === "/api/conversations") return Promise.resolve(Response.json([CHAT]));
+    if (url === "/api/conversations/c1") return Promise.resolve(Response.json(other));
+    return queue.shift() ?? Promise.reject(new Error("no reply left"));
+  });
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+  fireEvent.click(await screen.findByRole("button", { name: "Helpful" }));
+  fireEvent.click(await screen.findByRole("button", { name: "How much holiday?" }));
+  await screen.findByText("You get 25 days.");
+
+  save(new Response(null, { status: 204 }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const helpful = screen.getByRole("button", { name: "Helpful" });
+  expect(helpful.getAttribute("aria-pressed")).toBe("false");
+});
+
+test("a rating that could not be saved is not shown as given", async () => {
+  replies(rated("m1", "25 days."), new Response("{}", { status: 500 }));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Helpful" }));
+
+  expect(await screen.findByText("Your rating could not be saved.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Helpful" }).getAttribute("aria-pressed")).toBe(
+    "false",
+  );
+});
+
+test("a reopened chat shows the rating, and a hidden answer cannot be rated", async () => {
+  lists = [[CHAT]];
+  const turn = { ...SAVED.turns[0], id: "m1", rating: -1 };
+  const hidden = { ...turn, id: "m2", hidden: true, sources: [], rating: null };
+  replies(Response.json({ id: "c1", turns: [turn, hidden] }));
+  render(<App auth={fakeAuth()} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "How much holiday?" }));
+
+  const chosen = await screen.findByRole("button", { name: "Not helpful" });
+  expect(chosen.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByRole("button", { name: "Helpful" })).toHaveLength(1);
+});
+
+test("an administrator can open the ratings", async () => {
+  roles = ["employee", "admin"];
+  vi.stubGlobal("fetch", (url: string) => {
+    if (url === "/api/me") return Promise.resolve(Response.json({ roles }));
+    return Promise.resolve(Response.json([]));
+  });
+  render(<App auth={fakeAuth()} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Ratings" }));
+
+  expect(await screen.findByText("No ratings to show.")).toBeTruthy();
+});

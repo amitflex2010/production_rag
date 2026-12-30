@@ -9,10 +9,13 @@ import {
   roles,
   type Chat,
   type DocumentText,
+  type Rating,
   type Source,
 } from "./api";
 import type { Auth, Session } from "./auth";
 import { Documents } from "./Documents";
+import { Feedback } from "./Feedback";
+import { Ratings } from "./Ratings";
 import { Unanswered } from "./Unanswered";
 
 // Everything from the API is rendered as plain text: no Markdown, no HTML, no links.
@@ -24,6 +27,9 @@ interface Exchange {
   sources: Source[];
   state: "waiting" | "done" | "failed";
   error?: string;
+  /** Set once the answer is saved and may be rated. */
+  answerId?: string;
+  rating?: Rating;
 }
 
 interface Opened {
@@ -34,7 +40,7 @@ interface Opened {
 
 const ENDED = "Your sign-in has ended. Please sign in again.";
 
-const VIEWS = { chat: "Chat", documents: "Documents", unanswered: "Unanswered" };
+const VIEWS = { chat: "Chat", documents: "Documents", unanswered: "Unanswered", ratings: "Ratings" };
 type View = keyof typeof VIEWS;
 
 function label(source: Source): string {
@@ -153,6 +159,8 @@ export function App({ auth }: { auth: Auth }) {
           answer: turn.answer,
           sources: turn.sources.map((s) => ({ ...s, heading: null, page: null, saved: true })),
           state: "done",
+          answerId: turn.hidden ? undefined : turn.id,
+          rating: turn.rating ?? undefined,
         })),
       );
     } catch (error) {
@@ -195,7 +203,11 @@ export function App({ auth }: { auth: Auth }) {
           change(id, (e) => ({ answer: e.answer + text }));
         },
       );
-      change(id, () => ({ state: "done", sources: outcome.sources }));
+      change(id, () => ({
+        state: "done",
+        sources: outcome.sources,
+        answerId: outcome.answerId,
+      }));
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) end(ENDED);
       else change(id, () => ({ state: "failed", answer: "", error: failure(error) }));
@@ -290,6 +302,15 @@ export function App({ auth }: { auth: Auth }) {
         />
       )}
 
+      {session && view === "ratings" && (
+        <Ratings
+          token={token}
+          onEnded={() => {
+            end(ENDED);
+          }}
+        />
+      )}
+
       {session && view === "chat" && (
         <>
           <nav aria-label="Chats">
@@ -345,6 +366,23 @@ export function App({ auth }: { auth: Auth }) {
                       </li>
                     ))}
                   </ul>
+                )}
+                {exchange.answerId && (
+                  <Feedback
+                    key={exchange.answerId}
+                    answerId={exchange.answerId}
+                    given={exchange.rating}
+                    token={token}
+                    onRated={(rating) => {
+                      // By answer, not position: another chat may be open by now.
+                      setExchanges((all) =>
+                        all.map((e) => (e.answerId === exchange.answerId ? { ...e, rating } : e)),
+                      );
+                    }}
+                    onEnded={() => {
+                      end(ENDED);
+                    }}
+                  />
                 )}
               </li>
             ))}

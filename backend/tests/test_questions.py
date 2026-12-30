@@ -5,6 +5,7 @@ import json
 import logging
 from collections.abc import Iterator, Sequence
 from typing import Any
+from unittest.mock import ANY
 from uuid import UUID
 
 import pytest
@@ -271,7 +272,7 @@ def test_an_unsupported_reply_never_reaches_the_stream(
     _, *pieces, done = lines(stream(client))
 
     assert "".join(p["text"] for p in pieces) == REFUSAL
-    assert done == {"type": "done", "answered": False, "sources": []}
+    assert done == {"type": "done", "answered": False, "sources": [], "message_id": ANY}
 
 
 def test_a_streamed_question_fails_before_anything_is_sent(

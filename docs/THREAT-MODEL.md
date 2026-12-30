@@ -24,3 +24,7 @@ T11 exception (story 4.2, accepted 2026-12-29): a tenant's administrators read u
 The text itself can identify someone or be sensitive; the chat screen says administrators may read such questions.
 A rewritten follow-up is built from earlier questions and answers, so it can carry a detail from a document of a
 department the administrator is not in.
+
+T11 exception (story 4.3, accepted 2026-12-30): administrators also read rated questions and comments, without names,
+and the answer only where their departments allow every cited document. The buttons say so. The question and comment
+are shown whatever the departments, so either can carry a detail from a document the administrator may not read.

@@ -49,7 +49,9 @@ def add_turn(
     answered: bool,
     sources: list[dict[str, str]],
     searched_as: str | None = None,
-) -> None:
+) -> UUID:
+    """The answer's id."""
+    answer_id = uuid4()
     keys = {"tenant_id": tenant_id, "conversation_id": conversation_id, "question_id": uuid4()}
     connection.execute(
         text(
@@ -67,13 +69,14 @@ def add_turn(
         ),
         {
             **keys,
-            "id": uuid4(),
+            "id": answer_id,
             "content": answer,
             "sources": json.dumps(sources),
             "answered": answered,
             "searched_as": searched_as,
         },
     )
+    return answer_id
 
 
 def list_turns(
@@ -82,9 +85,10 @@ def list_turns(
     """Oldest first; last limits it to the newest ones. The caller checks the owner."""
     # A question and its answer share a timestamp, so they are joined, not ordered into pairs.
     query = text(
-        "SELECT q.content AS question, a.content AS answer, a.answered, a.sources "
-        "FROM messages a JOIN messages q ON q.tenant_id = a.tenant_id "
+        "SELECT a.id, q.content AS question, a.content AS answer, a.answered, a.sources, "
+        "f.rating FROM messages a JOIN messages q ON q.tenant_id = a.tenant_id "
         "AND q.conversation_id = a.conversation_id AND q.id = a.question_id "
+        "LEFT JOIN feedback f ON f.tenant_id = a.tenant_id AND f.message_id = a.id "
         "WHERE a.conversation_id = :id ORDER BY a.created_at DESC, a.id DESC LIMIT :last"
     )
     rows = connection.execute(query, {"id": conversation_id, "last": last}).mappings()

@@ -48,11 +48,15 @@ class SavedSource:
 
 @dataclass(frozen=True)
 class SavedTurn:
+    # The answer's.
+    id: UUID
     question: str
     answer: str
     answered: bool
     hidden: bool
     sources: list[SavedSource]
+    # The owner's own, if they gave one.
+    rating: int | None
 
 
 @dataclass(frozen=True)
@@ -76,7 +80,8 @@ class ConversationService:
 
     def ask(
         self, principal: Principal, question: str, conversation_id: UUID | None
-    ) -> tuple[Answer, UUID]:
+    ) -> tuple[Answer, UUID, UUID]:
+        """The answer, and the ids of its conversation and of the saved answer."""
         question = clean(question)
         if len(question) > MAX_QUESTION:
             raise InvalidQuestion(f"Questions are limited to {MAX_QUESTION} characters")
@@ -99,7 +104,7 @@ class ConversationService:
             else:
                 user = repository.add_user(connection, principal.tenant_id, principal.subject)
                 conversation_id = repository.add_conversation(connection, principal.tenant_id, user)
-            repository.add_turn(
+            answer_id = repository.add_turn(
                 connection,
                 principal.tenant_id,
                 conversation_id,
@@ -109,7 +114,7 @@ class ConversationService:
                 [{"document_id": str(d), "title": title} for d, title in sources.items()],
                 searched_as=standalone if standalone != question else None,
             )
-        return answer, conversation_id
+        return answer, conversation_id, answer_id
 
     def summaries(self, principal: Principal) -> list[Summary]:
         with self._transaction(principal) as connection:
@@ -156,11 +161,13 @@ def _saved(connection: Connection, principal: Principal, rows: list[RowMapping])
         hidden = any(source.document_id not in visible for source in sources)
         turns.append(
             SavedTurn(
+                row["id"],
                 row["question"],
                 HIDDEN if hidden else row["answer"],
                 row["answered"],
                 hidden,
                 [] if hidden else sources,
+                row["rating"],
             )
         )
     return turns

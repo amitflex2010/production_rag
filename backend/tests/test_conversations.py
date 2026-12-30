@@ -6,6 +6,7 @@ import logging
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
+from unittest.mock import ANY
 from uuid import UUID, uuid4
 
 import pytest
@@ -123,6 +124,8 @@ def test_a_question_and_its_answer_are_saved(client: TestClient, model: Model, l
     assert listed(client)[0]["title"] == "alpha how much?"
     assert turns(client, conversation) == [
         {
+            "id": ANY,
+            "rating": None,
             "question": "alpha how much?",
             "answer": "25 days.",
             "answered": True,
@@ -284,6 +287,8 @@ def test_an_answer_its_owner_may_no_longer_see_is_hidden(
     ask(client, "and more?", conversation, **claims)
 
     assert turn == {
+        "id": ANY,
+        "rating": None,
         "question": "alpha how much?",
         "answer": HIDDEN,
         "answered": True,

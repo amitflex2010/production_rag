@@ -115,6 +115,12 @@ Administrators also see the saved questions the assistant could not answer, newe
 (written to `audit_log`). They see all departments' questions in their tenant, with the date but no name. A follow-up
 is shown as the full question it was searched as; ones saved before story 4.2 show what was typed.
 
+## Rating answers
+
+Users can rate their own answers Helpful or Not helpful, with an optional comment on a poor one. Administrators see
+the newest 100 ratings in their tenant, poor ones unless they ask for all, without names. The answer text is shown
+only if the administrator's departments allow every document it cites.
+
 ## Measuring answers
 
 `make eval-answers`, after `make upload-samples`, asks the 50 sample questions through the real search and answer
