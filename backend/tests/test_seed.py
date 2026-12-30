@@ -35,3 +35,32 @@ def test_seeding_twice_loads_each_tenant_and_department_once(config: Config) -> 
         (t["id"], code) for t in tenants for code in t["departments"]
     }
     assert rows("SELECT count(*) FROM departments") == {("4",)}
+    assert rows("SELECT id, support_email FROM tenants") == {
+        (t["id"], t["support_email"]) for t in tenants
+    }
+
+
+def test_seeding_fills_a_missing_support_address_and_keeps_an_existing_one(
+    config: Config,
+) -> None:
+    command.upgrade(config, "head")
+    first, second = load("tenants.json")["tenants"]
+    engine = create_engine(database_url())
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO tenants (id, name, support_email) VALUES "
+                "(:a, 'Already', NULL), (:b, 'Changed', 'chosen@tenant-b.example')"
+            ),
+            {"a": first["id"], "b": second["id"]},
+        )
+    engine.dispose()
+
+    subprocess.run(
+        ["python", "-m", "app.seed", str(SAMPLES / "tenants.json")], cwd=SAMPLES.parent, check=True
+    )
+
+    assert rows("SELECT id, support_email FROM tenants") == {
+        (first["id"], first["support_email"]),
+        (second["id"], "chosen@tenant-b.example"),
+    }

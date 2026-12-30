@@ -6,12 +6,20 @@ from sqlalchemy import Connection, text
 
 
 def ensure_tenant(
-    connection: Connection, tenant_id: UUID, name: str, departments: list[str]
+    connection: Connection,
+    tenant_id: UUID,
+    name: str,
+    departments: list[str],
+    support_email: str | None = None,
 ) -> None:
     """Adds whatever is missing and changes nothing that exists."""
     connection.execute(
         text("INSERT INTO tenants (id, name) VALUES (:id, :name) ON CONFLICT (id) DO NOTHING"),
         {"id": tenant_id, "name": name},
+    )
+    connection.execute(
+        text("UPDATE tenants SET support_email = :email WHERE id = :id AND support_email IS NULL"),
+        {"id": tenant_id, "email": support_email},
     )
     for code in departments:
         connection.execute(

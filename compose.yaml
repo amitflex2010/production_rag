@@ -56,6 +56,13 @@ services:
       retries: 40
       start_period: 30s
 
+  # Development test inbox: keeps every email and delivers none. Read it at http://127.0.0.1:8025.
+  mailpit:
+    build: ./docker/mailpit
+    # The inbox page only; sending is reachable only inside the Compose network.
+    ports:
+      - "127.0.0.1:8025:8025"
+
   # Creates the database roles with the superuser. Safe to repeat.
   bootstrap:
     build:
@@ -149,6 +156,7 @@ services:
       QUEUE_URL: redis://redis:6379/0
       # Empty: the stack runs and uploads wait.
       EMBEDDING_API_KEY: ${HELPDESK_OPENAI_API_KEY:-}
+      MAIL_HOST: mailpit
     volumes:
       - documents-data:/data/documents
     restart: on-failure
@@ -157,6 +165,9 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+      # Email is retried, so the worker only needs the inbox to have started.
+      mailpit:
+        condition: service_started
 
   # Development only, run by "make upload-samples": uploads the sample policies through the API.
   upload-samples:

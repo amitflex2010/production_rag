@@ -16,6 +16,10 @@ Access and lifecycle rules:
 - Deletion is permanent. The document row stays with `deleted_at` set and no current version; the worker removes its versions (story 2.5).
 - A version replaced by a newer current one is removed too: there is no history (story 2.5).
 - The application role is subject to RLS. A separate role that bypasses RLS is used only by migrations, tenant setup and backups, never by the API or worker (story 1.2).
+- A second exception (story 4.4, accepted 2026-12-30): `unsent_tickets` gives the worker the tenant and ticket ids of
+  tickets not yet emailed, nothing else.
+- A ticket is one per answer; its question and user are those of the answer. A user's email is stored only once
+  they raise a ticket.
 - One exception (story 2.2): `pending_versions` runs as that role and gives the worker the tenant and version ids of waiting, stalled or removable (deleted or replaced) versions, nothing else.
 - Every tenant table has forced RLS and a policy, and a test checks this.
 - Storage for resolved questions, quotas, embedding cost and upload details is added by the stories that need it.
@@ -23,7 +27,8 @@ Access and lifecycle rules:
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
 
-CREATE TABLE tenants (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE tenants (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  support_email text); -- story 4.4
 
 CREATE TABLE users (
   tenant_id uuid NOT NULL REFERENCES tenants, id uuid NOT NULL, subject text NOT NULL, email text, -- optional since 3.4b: sign-in gives none we need
@@ -91,7 +96,9 @@ CREATE TABLE feedback (
 CREATE TABLE tickets (
   tenant_id uuid NOT NULL, id uuid NOT NULL, message_id uuid NOT NULL,
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','resolved')),
-  PRIMARY KEY (tenant_id, id), FOREIGN KEY (tenant_id, message_id) REFERENCES messages ON DELETE CASCADE);
+  created_at timestamptz NOT NULL DEFAULT now(), emailed_at timestamptz, -- story 4.4
+  PRIMARY KEY (tenant_id, id), UNIQUE (tenant_id, message_id),
+  FOREIGN KEY (tenant_id, message_id) REFERENCES messages ON DELETE CASCADE);
 
 CREATE TABLE audit_log (
   tenant_id uuid NOT NULL REFERENCES tenants, id bigint GENERATED ALWAYS AS IDENTITY, actor text NOT NULL,

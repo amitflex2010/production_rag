@@ -121,6 +121,13 @@ Users can rate their own answers Helpful or Not helpful, with an optional commen
 the newest 100 ratings in their tenant, poor ones unless they ask for all, without names. The answer text is shown
 only if the administrator's departments allow every document it cites.
 
+## Asking a person
+
+On any of their own answers a user can choose "Ask a person". They are shown what will be sent, their email address
+and the question (not the answer), and to which address. On confirming, a ticket is saved and the worker emails it,
+retrying until it goes. Each tenant has its own support address: run `make seed` once to give the sample tenants
+theirs. Locally every email is caught by a test inbox at http://127.0.0.1:8025 and none is delivered.
+
 ## Measuring answers
 
 `make eval-answers`, after `make upload-samples`, asks the 50 sample questions through the real search and answer

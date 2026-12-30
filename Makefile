@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images hooks seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-keycloak
+.PHONY: check lint typecheck test images hooks seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -91,7 +91,7 @@ scan-code:
 	docker run --rm -v "$(CURDIR):/src:ro" $(SEMGREP) semgrep scan --config p/python --config p/typescript --config p/react --config p/dockerfile --config p/docker-compose --severity ERROR --error --metrics=off /src
 
 # One target per image, so that "make -k" scans them all.
-scan-images: scan-api scan-web scan-postgres scan-redis scan-keycloak
+scan-images: scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
 
 scan-api:
 	docker build -q --target runtime -t helpdesk-api-runtime backend
@@ -112,6 +112,11 @@ scan-redis:
 	docker build -q -t helpdesk-redis docker/redis
 	docker save -o .scan/redis.tar helpdesk-redis
 	$(call scan,--input /scan/redis.tar)
+
+scan-mailpit:
+	docker build -q -t helpdesk-mailpit docker/mailpit
+	docker save -o .scan/mailpit.tar helpdesk-mailpit
+	$(call scan,--input /scan/mailpit.tar)
 
 # Keep this tag the same as in compose.yaml.
 scan-keycloak:
