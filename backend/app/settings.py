@@ -116,6 +116,16 @@ class QuestionSettings(BaseSettings):
     per_day: int = Field(default=200, ge=1)
 
 
+class QuotaSettings(BaseSettings):
+    """What a tenant may use unless it has limits of its own, from QUOTA_* variables."""
+
+    model_config = SettingsConfigDict(env_prefix="QUOTA_")
+
+    questions_per_month: int = Field(default=5000, ge=0)
+    # New documents and new versions.
+    uploads_per_day: int = Field(default=100, ge=0)
+
+
 class AuthSettings(BaseSettings):
     """How to check tokens, from AUTH_* variables."""
 

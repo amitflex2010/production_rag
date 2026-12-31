@@ -50,6 +50,7 @@ function label(source: Source): string {
 }
 
 function failure(error: unknown): string {
+  if (error instanceof ApiError && error.quota) return error.quota;
   if (error instanceof ApiError && error.status === 429) {
     const when = error.retryAfter > 60 ? "later" : "in a minute";
     return `You have asked too many questions. Please try again ${when}.`;

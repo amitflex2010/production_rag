@@ -15,6 +15,7 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import Engine
 
 from app.api.auth import CurrentPrincipal
+from app.api.quotas import within_question_quota
 from app.repositories.answerer import AnswerModel, AnswerUnavailable, OpenAIAnswerer
 from app.repositories.database import get_engine
 from app.repositories.embedder import (
@@ -100,6 +101,10 @@ def within_limit(
         )
 
 
+# In this order: a question the tenant may not ask does not use up the person's own limit.
+ALLOWED = [Depends(within_question_quota), Depends(within_limit)]
+
+
 def get_question_service(
     engine: Annotated[Engine, Depends(get_engine)],
     embedder: Annotated[Embedder, Depends(get_question_embedder)],
@@ -151,7 +156,7 @@ def _reported() -> Iterator[None]:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, UNAVAILABLE) from None
 
 
-@router.post("/questions", dependencies=[Depends(within_limit)])
+@router.post("/questions", dependencies=ALLOWED)
 def ask_question(
     body: Question,
     principal: CurrentPrincipal,
@@ -207,7 +212,7 @@ async def _streamed(answer: Answer, conversation_id: UUID, answer_id: UUID) -> A
     yield json.dumps(done, default=str) + "\n"
 
 
-@router.post("/questions/stream", dependencies=[Depends(within_limit)])
+@router.post("/questions/stream", dependencies=ALLOWED)
 def stream_answer(
     body: StreamedQuestion,
     principal: CurrentPrincipal,

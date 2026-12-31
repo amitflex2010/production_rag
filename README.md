@@ -100,6 +100,17 @@ documents, headings and pages it used. If the passages do not state the answer, 
 - Passing it does not prove safety. A model that obeyed a planted instruction and cited that passage would pass the
   citation check, and a false statement written as ordinary policy is simply the document's content.
 
+## Company quotas
+
+- Each company may ask 5,000 questions a calendar month and upload 100 files or new versions a day, in UTC. Beyond
+  that the reply is 429 with a message saying when it resets. Other companies are not affected. Reading documents and
+  saved chats still works, and files already accepted are still processed.
+- `make quota` shows each company's use. `make quota TENANT="Acme Ltd" QUESTIONS=20000 UPLOADS=default` changes one
+  company's limits; `default` goes back to the standard one, and 0 allows none.
+- The standard limits come from `HELPDESK_QUOTA_QUESTIONS_PER_MONTH` and `HELPDESK_QUOTA_UPLOADS_PER_DAY`.
+- Requests already under way can take a company slightly past its limit. A question that failed after reaching
+  OpenAI counts.
+
 ## Managing documents
 
 Administrators see a Documents screen in the web app: upload a file with a title and departments, see its status,

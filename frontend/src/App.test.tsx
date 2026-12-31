@@ -391,6 +391,19 @@ test.each([
   await screen.findByText(message);
 });
 
+test("an organisation over its limit is told so, not that the person asked too much", async () => {
+  const message =
+    "Your organisation has reached its question limit for this month. It resets on 1 January.";
+  const body = JSON.stringify({ detail: { code: "question_quota", message } });
+  replies(new Response(body, { status: 429, headers: { "Retry-After": "3600" } }));
+  render(<App auth={fakeAuth()} />);
+
+  await ask("How much holiday?");
+
+  await screen.findByText(message);
+  expect(screen.queryByText(/You have asked too many questions/)).toBeNull();
+});
+
 test("only an administrator is offered the documents screen", async () => {
   replies();
   const { unmount } = render(<App auth={fakeAuth()} />);

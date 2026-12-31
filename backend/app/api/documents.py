@@ -10,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData
 
 from app.api.auth import CurrentPrincipal, require_admin
+from app.api.quotas import within_upload_quota
 from app.api.upload_form import (
     OPENAPI_BODY,
     VERSION_OPENAPI_BODY,
@@ -138,7 +139,12 @@ async def _upload_errors(request: Request) -> AsyncIterator[FormData]:
         await form.close()
 
 
-@admin_router.post("", status_code=status.HTTP_201_CREATED, openapi_extra=OPENAPI_BODY)
+@admin_router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    openapi_extra=OPENAPI_BODY,
+    dependencies=[Depends(within_upload_quota)],
+)
 async def upload_document(
     request: Request,
     principal: CurrentPrincipal,
@@ -165,6 +171,7 @@ async def upload_document(
     "/{document_id}/versions",
     status_code=status.HTTP_201_CREATED,
     openapi_extra=VERSION_OPENAPI_BODY,
+    dependencies=[Depends(within_upload_quota)],
 )
 async def upload_new_version(
     document_id: UUID,

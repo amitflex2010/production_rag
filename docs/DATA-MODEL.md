@@ -22,13 +22,16 @@ Access and lifecycle rules:
   they raise a ticket.
 - One exception (story 2.2): `pending_versions` runs as that role and gives the worker the tenant and version ids of waiting, stalled or removable (deleted or replaced) versions, nothing else.
 - Every tenant table has forced RLS and a policy, and a test checks this.
-- Storage for resolved questions, quotas, embedding cost and upload details is added by the stories that need it.
+- Storage for resolved questions, embedding cost and upload details is added by the stories that need it.
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE tenants (id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
-  support_email text); -- story 4.4
+  support_email text, -- story 4.4
+  -- story 5.2: empty means the default from settings, never unlimited. Only the admin role can write these.
+  monthly_question_limit int CHECK (monthly_question_limit >= 0),
+  daily_upload_limit int CHECK (daily_upload_limit >= 0));
 
 CREATE TABLE users (
   tenant_id uuid NOT NULL REFERENCES tenants, id uuid NOT NULL, subject text NOT NULL, email text, -- optional since 3.4b: sign-in gives none we need

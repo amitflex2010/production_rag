@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images hooks new-tenant usage seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
+.PHONY: check lint typecheck test images hooks new-tenant usage quota seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -55,6 +55,11 @@ new-tenant:
 # Latency, tokens and estimated cost per tenant and day: make usage, or make usage DAYS=7.
 usage:
 	docker compose run --build --quiet-build --rm --no-deps migrate python -m app.usage_report $(DAYS)
+
+# Each tenant's use of its quota: make quota. To change one tenant's limits:
+# make quota TENANT="Acme Ltd" QUESTIONS=20000 UPLOADS=default
+quota:
+	docker compose run --build --quiet-build --rm --no-deps migrate python -m app.quota $(if $(TENANT),"$(TENANT)") $(if $(QUESTIONS),--questions $(QUESTIONS)) $(if $(UPLOADS),--uploads $(UPLOADS))
 
 # Development only: seeds, then uploads the sample policies as each tenant's admin.
 upload-samples: seed
