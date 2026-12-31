@@ -22,6 +22,7 @@ typecheck: images
 	$(WEB) npm run typecheck
 
 test: images
+	git -c alias.checklimit="!sh scripts/check-web-limit.sh" checklimit
 	$(TEST_DB) down -v
 	$(TEST_DB) run --build --rm api-test
 	git -c alias.checklogs="!sh scripts/check-logs.sh" checklogs

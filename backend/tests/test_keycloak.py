@@ -29,7 +29,7 @@ from app.repositories.directory import KeycloakDirectory
 from app.repositories.queue import DramatiqQueue
 from app.repositories.setup import ensure_tenant
 from app.repositories.storage import LocalStorage
-from app.services.tenant_setup import Person
+from app.services.tenant_setup import DirectoryUnavailable, Person
 from app.settings import KeycloakSettings
 from app.upload_samples import upload_samples
 from tests.samples import SAMPLES, load
@@ -434,3 +434,15 @@ def test_the_directory_signs_in_again_when_its_admin_token_has_expired() -> None
     (found,) = directory.find("hr.user@tenant-a.example")
 
     assert (found.tenant_id, found.departments, found.has_password) == (TENANT_A, ["HR"], True)
+
+
+def test_a_short_password_is_refused(client: TestClient) -> None:
+    directory = KeycloakDirectory(KeycloakSettings())
+    email = f"{uuid4().hex}@sample.example"
+    person = Person(email=email, departments=["HR"], first_name="A", last_name="B")
+    user = directory.create(person, TENANT_A)
+
+    with pytest.raises(DirectoryUnavailable, match="400"):
+        directory.set_temporary_password(user, "elevenchars")
+
+    directory.set_temporary_password(user, "twelve-chars")

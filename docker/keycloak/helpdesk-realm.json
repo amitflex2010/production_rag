@@ -4,6 +4,7 @@
   "accessTokenLifespan": 300,
   "registrationAllowed": false,
   "bruteForceProtected": true,
+  "passwordPolicy": "length(12)",
   "roles": {
     "realm": [
       {

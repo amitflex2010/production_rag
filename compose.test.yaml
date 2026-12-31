@@ -43,7 +43,7 @@ services:
       KC_LOG_LEVEL: info,org.keycloak.events:off
       KC_HOSTNAME: http://keycloak:8080
       # Throwaway: this Keycloak is reachable only on the private test network.
-      HELPDESK_SAMPLE_USER_PASSWORD: throwaway
+      HELPDESK_SAMPLE_USER_PASSWORD: throwaway-only
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: throwaway
     volumes:
@@ -77,7 +77,7 @@ services:
       AUTH_ISSUER: http://keycloak:8080/realms/helpdesk
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
-      SAMPLE_USER_PASSWORD: throwaway
+      SAMPLE_USER_PASSWORD: throwaway-only
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ADMIN_USERNAME: admin
       KEYCLOAK_ADMIN_PASSWORD: throwaway
