@@ -189,6 +189,23 @@ the passages found to OpenAI. It saves nothing, and does not cover sign-in, the 
 - It exits with 1 if the answers fall short, and 2 if it could not measure them (samples not loaded, or OpenAI
   unavailable).
 
+## Load test
+
+`make load-test` has 20 people ask the sample questions at once, through the web server, and fails unless 95% of the
+200 answers arrive in full within 8 seconds. A refused or failed question is a miss. It costs money at OpenAI and
+fills the sample users' chats, so use a stack you can throw away. First raise the per-person limit and load the
+sample documents (PowerShell):
+
+```powershell
+$env:HELPDESK_QUESTIONS_PER_MINUTE = "1000"; $env:HELPDESK_QUESTIONS_PER_DAY = "10000"
+docker compose up --build --wait
+make upload-samples
+make load-test
+```
+
+Afterwards remove the two variables and run `docker compose up --wait` again. `make load-test TOTAL=20` is a quick
+try.
+
 ## Web app
 
 Sign-in uses the authorization code flow with PKCE (client `helpdesk-web`). Tokens are kept in memory, so

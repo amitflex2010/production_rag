@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images hooks new-tenant usage quota seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
+.PHONY: check lint typecheck test images hooks new-tenant usage quota seed upload-samples eval-search eval-answers check-injection load-test record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -78,6 +78,12 @@ eval-answers:
 # invented cases in backend/attacks to OpenAI.
 check-injection:
 	docker compose run --build --rm --no-deps -v "$(CURDIR)/backend/attacks:/srv/attacks:ro" api python -m app.injection_check /srv/attacks/cases.json
+
+# Development only: 20 people ask at once; fails unless 95% of answers arrive within 8 seconds. Sends 200
+# questions to OpenAI (or make load-test TOTAL=20). The stack must be running with the sample documents, and
+# the per-person limit raised: see the README.
+load-test:
+	docker compose run --build --quiet-build --rm --no-deps load-test python -m app.load_test /srv/samples $(TOTAL)
 
 # Development only: records the sample vectors the tests use. Sends the sample data to OpenAI.
 record-vectors:
