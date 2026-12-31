@@ -1,5 +1,5 @@
 # Tenant files name real people: never commit
-tenants/
+/tenants/
 
 # Secrets: never commit
 .env

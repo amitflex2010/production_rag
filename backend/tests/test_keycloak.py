@@ -425,3 +425,12 @@ def test_the_command_refuses_an_address_from_another_organisation(
     assert "temporary password" not in result.stdout
     headers = {"Authorization": f"Bearer {tokens('hr.user@tenant-a.example')['access_token']}"}
     assert client.get("/me", headers=headers).json()["tenant_id"] == TENANT_A
+
+
+def test_the_directory_signs_in_again_when_its_admin_token_has_expired() -> None:
+    directory = KeycloakDirectory(KeycloakSettings())
+    directory._token = "expired"
+
+    (found,) = directory.find("hr.user@tenant-a.example")
+
+    assert (found.tenant_id, found.departments, found.has_password) == (TENANT_A, ["HR"], True)

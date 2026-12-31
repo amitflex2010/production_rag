@@ -115,7 +115,17 @@ def set_up_tenant(
             continue
         if len(found) > 1 or found[0].tenant_id != str(tenant_id):
             raise SetupRefused(f"{person.email} already belongs to another account.")
-        accounts[person.email] = found[0]
+        account = found[0]
+        # Finishing it must not hand over access that the file no longer gives.
+        if not account.has_password and (
+            sorted(account.departments) != sorted(person.departments)
+            or ("admin" in account.roles and not person.admin)
+        ):
+            raise SetupRefused(
+                f"{person.email} was left unfinished with other access than the file gives; "
+                "delete it in Keycloak and run again."
+            )
+        accounts[person.email] = account
 
     with engine.begin() as connection:
         ensure_tenant(connection, tenant_id, spec.name, spec.departments, spec.support_email)

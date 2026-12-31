@@ -142,7 +142,9 @@ temporary password, printed once, which they replace at first sign-in; pass it t
 vouches that it belongs to that person: escalation email is sent in their name.
 
 Running it again adds what is missing and leaves what exists unchanged. An organisation is recognised by its name,
-so do not give two the same one. An address that already belongs to another organisation is refused. Nothing here
+so do not give two the same one. An address that already belongs to another organisation is refused. A password is
+not shown again: to replace a lost one, in the Keycloak admin console (realm `helpdesk`) open the user, then
+Credentials, and reset it as temporary. Nothing here
 edits or removes a tenant or user. If the Keycloak volume is removed, running it again recreates the users with new
 passwords, and they no longer see their saved chats. If the database is removed, remove the Keycloak volume too.
 

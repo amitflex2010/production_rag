@@ -218,6 +218,28 @@ def test_a_run_that_stopped_part_way_is_completed_by_running_again(engine: Engin
 
 
 @pytest.mark.parametrize(
+    "narrowed",
+    [
+        {"email": "ana.admin@fernhollow.example", "departments": ["IT"]},  # no longer admin
+        {"email": "ana.admin@fernhollow.example", "departments": ["HR"], "admin": True},
+    ],
+)
+def test_an_unfinished_user_with_more_access_than_the_file_is_refused(
+    engine: Engine, narrowed: dict[str, Any]
+) -> None:
+    directory = FakeDirectory()
+    directory.fail_on_password = "ana.admin@fernhollow.example"
+    with pytest.raises(DirectoryUnavailable):
+        run(SPEC, directory, engine)
+    directory.fail_on_password = None
+
+    with pytest.raises(SetupRefused, match="delete it in Keycloak"):
+        run({**SPEC, "users": [narrowed]}, directory, engine)
+
+    assert not account(directory, "ana.admin@fernhollow.example").has_password
+
+
+@pytest.mark.parametrize(
     "change",
     [
         {"name": "  "},

@@ -38,7 +38,10 @@ def main() -> None:
     except SetupRefused as error:
         sys.exit(f"Refused, and nothing was changed: {error}")
     except DirectoryUnavailable as error:
-        sys.exit(f"{error} Run the command again to finish; passwords shown above stay valid.")
+        sys.exit(
+            f"{error} Run the command again to finish; passwords shown above stay valid. If it "
+            "then lists a user whose password you never saw, reset it in Keycloak."
+        )
     finally:
         engine.dispose()
 
