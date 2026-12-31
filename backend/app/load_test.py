@@ -39,6 +39,7 @@ TOKEN_SECONDS = 200
 class Item:
     asker: str
     question: str
+    # Continue the session's last chat instead, when it has one.
     follow_up: bool = False
 
 
@@ -56,12 +57,9 @@ def plan(questions: Sequence[dict[str, Any]], total: int) -> list[Item]:
     answerable = itertools.cycle([q for q in questions if q["kind"] == "answerable"])
     items = []
     for number in range(total):
-        if number % FOLLOW_EVERY == FOLLOW_EVERY - 1:
-            # Asked by whoever owns the chat it continues.
-            items.append(Item("", FOLLOW_UP, follow_up=True))
-        else:
-            question = next(answerable)
-            items.append(Item(question["asker"], question["question"]))
+        question = next(answerable)
+        follow_up = number % FOLLOW_EVERY == FOLLOW_EVERY - 1
+        items.append(Item(question["asker"], question["question"], follow_up))
     return items
 
 
@@ -114,8 +112,8 @@ def run(
             if item is None:
                 return
             follows = item.follow_up and conversation is not None
-            # A follow-up with no chat to continue is asked as a new question by some asker.
-            asker = owner if follows else item.asker or items[0].asker
+            # A follow-up is asked by whoever owns the chat. With none, the item's own question is.
+            asker = owner if follows else item.asker
             try:
                 token = token_for(asker)
             except (OSError, ValueError, KeyError) as error:
@@ -124,7 +122,7 @@ def run(
             result, conversation = ask_once(
                 url,
                 token,
-                item.question,
+                FOLLOW_UP if follows else item.question,
                 conversation if follows else None,
                 "follow-up" if follows else "first",
             )

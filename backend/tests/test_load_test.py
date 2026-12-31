@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from app.load_test import Item, Result, passed, plan, report, run
+from app.load_test import FOLLOW_UP, Item, Result, passed, plan, report, run
 
 DONE = [
     {"type": "conversation", "id": "c-1"},
@@ -107,6 +107,8 @@ def test_the_plan_asks_answerable_questions_and_every_fourth_follows_up() -> Non
     assert [item.question for item in items[:3]] == ["one?", "two?", "one?"]
     assert [item.follow_up for item in items] == [False, False, False, True] * 2
     assert "never?" not in {item.question for item in items}
+    # A follow-up carries a real question too, for a session with no chat to continue.
+    assert all(item.asker and item.question != FOLLOW_UP for item in items)
 
 
 def test_an_answer_is_timed_to_its_end(server: Server) -> None:
@@ -126,8 +128,17 @@ def test_a_follow_up_stays_in_the_same_persons_conversation(server: Server) -> N
     assert [r.kind for r in results] == ["first", "follow-up"]
     assert server.received[1] == (
         "Bearer token-of-a@x.example",
-        {"question": "and?", "conversation_id": "c-1"},
+        {"question": FOLLOW_UP, "conversation_id": "c-1"},
     )
+
+
+def test_with_no_chat_to_continue_a_real_question_is_asked(server: Server) -> None:
+    items = [Item("b@x.example", "two?", follow_up=True)]
+
+    [only] = run(server.url, items, token_for, sessions=1)
+
+    assert only.kind == "first"
+    assert server.received == [("Bearer token-of-b@x.example", {"question": "two?"})]
 
 
 @pytest.mark.parametrize("status", [429, 503])
