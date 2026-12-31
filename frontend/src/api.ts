@@ -42,6 +42,8 @@ export class ApiError extends Error {
     readonly status: number,
     /** Seconds, when the server said how long to wait. */
     readonly retryAfter = 0,
+    /** What to tell the user when the organisation, not the person, is over a limit. */
+    readonly quota?: string,
   ) {
     super(`Request failed (${String(status)})`);
   }
@@ -51,6 +53,13 @@ type Event =
   | { type: "conversation"; id: string }
   | { type: "text"; text: string }
   | { type: "done"; answered: boolean; sources: Source[]; message_id: string };
+
+async function quotaMessage(response: Response): Promise<string | undefined> {
+  const body = (await response.json().catch(() => null)) as {
+    detail?: { code?: string; message?: string };
+  } | null;
+  return body?.detail?.code?.endsWith("_quota") ? body.detail.message : undefined;
+}
 
 async function request(
   token: string,
@@ -67,7 +76,9 @@ async function request(
   }
   const response = await fetch(`/api${path}`, init);
   if (!response.ok) {
-    throw new ApiError(response.status, Number(response.headers.get("Retry-After")));
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    const quota = response.status === 429 ? await quotaMessage(response) : undefined;
+    throw new ApiError(response.status, retryAfter, quota);
   }
   return response;
 }

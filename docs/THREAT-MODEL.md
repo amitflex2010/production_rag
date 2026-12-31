@@ -29,6 +29,11 @@ T11 exception (story 4.3, accepted 2026-12-30): administrators also read rated q
 and the answer only where their departments allow every cited document. The buttons say so. The question and comment
 are shown whatever the departments, so either can carry a detail from a document the administrator may not read.
 
+Quotas (story 5.2, accepted 2026-12-31): each tenant has a monthly number of questions, counted from the usage
+records, and a daily number of uploads, counted from the audit log. The application cannot change a limit. They bound
+cost roughly: requests under way can pass a limit, a question whose usage record could not be written is not counted,
+and callers who are not signed in are still not rate limited (5.4).
+
 Logs (story 5.1, accepted 2026-12-31): a database message can quote what was sent, so PostgreSQL logs no errors or
 statements, the API and worker log only the kind of a database error, Keycloak logs no sign-in events (they name the
 user), and the web server logs paths without their query. So failed sign-ins and database errors can no longer be

@@ -129,6 +129,9 @@ services:
       # Per user. Questions are refused if Redis cannot count them.
       QUESTIONS_PER_MINUTE: ${HELPDESK_QUESTIONS_PER_MINUTE:-10}
       QUESTIONS_PER_DAY: ${HELPDESK_QUESTIONS_PER_DAY:-200}
+      # Per tenant, unless the tenant has limits of its own (make quota).
+      QUOTA_QUESTIONS_PER_MONTH: ${HELPDESK_QUOTA_QUESTIONS_PER_MONTH:-5000}
+      QUOTA_UPLOADS_PER_DAY: ${HELPDESK_QUOTA_UPLOADS_PER_DAY:-100}
       AUTH_ISSUER: http://127.0.0.1:8080/realms/helpdesk
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs

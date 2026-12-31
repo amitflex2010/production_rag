@@ -16,6 +16,7 @@ import {
 const REFRESH_MS = 3000;
 
 function failure(error: unknown): string {
+  if (error instanceof ApiError && error.quota) return error.quota;
   const status = error instanceof ApiError ? error.status : 0;
   const messages: Record<number, string> = {
     403: "You are not an administrator.",

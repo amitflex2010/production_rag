@@ -118,6 +118,20 @@ test.each([
   expect(await screen.findByText(message)).toBeTruthy();
 });
 
+test("an upload over the organisation's limit says when to try again", async () => {
+  const message =
+    "Your organisation has reached its upload limit for today. It resets at 00:00 UTC.";
+  const body = JSON.stringify({ detail: { code: "upload_quota", message } });
+  server([[]], () => new Response(body, { status: 429 }));
+  show();
+  const form = await screen.findByRole("form", { name: "Upload a document" });
+
+  fireEvent.change(within(form).getByLabelText("File"), { target: { files: [file()] } });
+  fireEvent.submit(form);
+
+  expect(await screen.findByText(message)).toBeTruthy();
+});
+
 test("departments are changed", async () => {
   const { sent } = server([[READY]]);
   show();
