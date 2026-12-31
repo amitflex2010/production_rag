@@ -29,6 +29,11 @@ T11 exception (story 4.3, accepted 2026-12-30): administrators also read rated q
 and the answer only where their departments allow every cited document. The buttons say so. The question and comment
 are shown whatever the departments, so either can carry a detail from a document the administrator may not read.
 
+Logs (story 5.1, accepted 2026-12-31): a database message can quote what was sent, so PostgreSQL logs no errors or
+statements, the API and worker log only the kind of a database error, Keycloak logs no sign-in events (they name the
+user), and the web server logs paths without their query. So failed sign-ins and database errors can no longer be
+looked up in those logs. `make check` plants values and looks for them in the PostgreSQL and Keycloak logs.
+
 Tenant setup (story 4.5, accepted 2026-12-31): `make new-tenant` holds the database role that works across tenants
 and the Keycloak admin login, in a one-off container; the API and worker have neither. Its input decides who is in
 which tenant, so whoever runs it is trusted. An address already in another tenant is refused. Temporary passwords are

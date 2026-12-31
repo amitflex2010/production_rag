@@ -3,7 +3,7 @@ import json
 import logging
 import re
 from collections.abc import AsyncIterator, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import asdict
 from functools import lru_cache
 from typing import Annotated
@@ -24,6 +24,7 @@ from app.repositories.embedder import (
     OpenAIEmbedder,
 )
 from app.repositories.limiter import LimiterUnavailable, RateLimiter, RedisLimiter
+from app.services.auth import Principal
 from app.services.conversations import (
     Conversation,
     ConversationFailed,
@@ -33,6 +34,7 @@ from app.services.conversations import (
 )
 from app.services.questions import Answer, QuestionService
 from app.services.search import InvalidQuestion, SearchFailed, SearchService
+from app.services.usage import metered
 from app.settings import (
     AnswerSettings,
     EmbeddingSettings,
@@ -154,9 +156,10 @@ def ask_question(
     body: Question,
     principal: CurrentPrincipal,
     service: Annotated[QuestionService, Depends(get_question_service)],
+    engine: Annotated[Engine, Depends(get_engine)],
 ) -> Answer:
     """One question on its own: nothing is saved."""
-    with _reported():
+    with _reported(), _metered(engine, principal):
         return service.ask(principal, body.question)
 
 
@@ -181,6 +184,12 @@ def read_conversation(
         return service.open(principal, conversation_id)
 
 
+def _metered(engine: Engine, principal: Principal) -> AbstractContextManager[None]:
+    """One question's cost and wait. A refused question is not one."""
+    not_counted = (InvalidQuestion, ConversationNotFound)
+    return metered(engine, principal.tenant_id, question=True, not_counted=not_counted)
+
+
 async def _streamed(answer: Answer, conversation_id: UUID, answer_id: UUID) -> AsyncIterator[str]:
     """One JSON object per line: the conversation, the text in pieces, then what it rests on."""
     # First, so that a reply that breaks off can still be followed up in the same conversation.
@@ -200,11 +209,14 @@ async def _streamed(answer: Answer, conversation_id: UUID, answer_id: UUID) -> A
 
 @router.post("/questions/stream", dependencies=[Depends(within_limit)])
 def stream_answer(
-    body: StreamedQuestion, principal: CurrentPrincipal, service: Conversations
+    body: StreamedQuestion,
+    principal: CurrentPrincipal,
+    service: Conversations,
+    engine: Annotated[Engine, Depends(get_engine)],
 ) -> StreamingResponse:
     # The whole answer is checked and saved before the first byte, so a failure is still an
     # error status.
-    with _reported():
+    with _reported(), _metered(engine, principal):
         answer, conversation_id, answer_id = service.ask(
             principal, body.question, body.conversation_id
         )

@@ -1,6 +1,7 @@
+from decimal import Decimal
 from pathlib import Path
 
-from pydantic import AnyHttpUrl, Field, SecretStr
+from pydantic import AnyHttpUrl, BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.repositories.answerer import ReasoningEffort
@@ -136,3 +137,36 @@ class KeycloakSettings(BaseSettings):
     admin_username: str = Field(min_length=1)
     admin_password: SecretStr = Field(min_length=1)
     timeout_seconds: float = Field(default=10, gt=0, le=30)
+
+
+class Price(BaseModel):
+    """US dollars for a million tokens."""
+
+    input: Decimal
+    cached_input: Decimal
+    # For input written to the cache, in place of the input rate.
+    cache_write: Decimal
+    output: Decimal
+
+
+class UsageSettings(BaseSettings):
+    """OpenAI's published US dollar prices per million tokens, from USAGE_* variables."""
+
+    model_config = SettingsConfigDict(env_prefix="USAGE_")
+
+    # From developers.openai.com. Long prompts (over 272k tokens) cost more; ours are far shorter.
+    prices: dict[str, Price] = {
+        "gpt-6-luna": Price(
+            input=Decimal("0.10"),
+            cached_input=Decimal("0.01"),
+            cache_write=Decimal("0.125"),
+            output=Decimal("0.50"),
+        ),
+        "text-embedding-3-small": Price(
+            input=Decimal("0.02"),
+            cached_input=Decimal("0.02"),
+            cache_write=Decimal("0.02"),
+            output=Decimal("0"),
+        ),
+    }
+    prices_date: str = "2026-12-31"

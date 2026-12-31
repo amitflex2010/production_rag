@@ -1,6 +1,9 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 
 from sqlalchemy import URL, Engine, create_engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.settings import DatabaseSettings
 
@@ -34,3 +37,16 @@ def get_engine() -> Engine:
         hide_parameters=True,
         connect_args={"options": f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"},
     )
+
+
+class DatabaseFailed(Exception):
+    """Carries only the kind of failure."""
+
+
+@contextmanager
+def without_values() -> Iterator[None]:
+    """A database's message can quote what was sent to it, so only its type leaves this block."""
+    try:
+        yield
+    except SQLAlchemyError as error:
+        raise DatabaseFailed(type(error).__name__) from None

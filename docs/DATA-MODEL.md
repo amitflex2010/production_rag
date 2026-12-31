@@ -15,7 +15,7 @@ Access and lifecycle rules:
 - Deleting a document also removes its files and chunks. Saved `sources` keep only the document id and title.
 - Deletion is permanent. The document row stays with `deleted_at` set and no current version; the worker removes its versions (story 2.5).
 - A version replaced by a newer current one is removed too: there is no history (story 2.5).
-- The application role is subject to RLS. A separate role that bypasses RLS is used only by migrations, tenant setup and backups, never by the API or worker (story 1.2).
+- The application role is subject to RLS. A separate role that bypasses RLS is used only by migrations, tenant setup, backups and the usage report (read only, story 5.1), never by the API or worker (story 1.2).
 - A second exception (story 4.4, accepted 2026-12-30): `unsent_tickets` gives the worker the tenant and ticket ids of
   tickets not yet emailed, nothing else.
 - A ticket is one per answer; its question and user are those of the answer. A user's email is stored only once
@@ -111,6 +111,15 @@ CREATE TABLE audit_log (
 GRANT SELECT, INSERT, UPDATE, DELETE ON tenants, users, departments, documents, document_departments,
   document_versions, chunks, conversations, messages, feedback, tickets, audit_log TO app_rw;
 REVOKE UPDATE, DELETE ON audit_log FROM app_rw;
+
+-- Story 5.1. One row per model call and one per question: no text and no user. app_rw may only
+-- add and read; row-level security as for every tenant table.
+CREATE TABLE usage_log (
+  tenant_id uuid NOT NULL REFERENCES tenants, id bigint GENERATED ALWAYS AS IDENTITY,
+  kind text NOT NULL CHECK (kind IN ('question','search','rewrite','answer','embedding')),
+  model text, tokens_in int, tokens_out int, tokens_cached int, tokens_cache_write int, latency_ms int NOT NULL,
+  failed boolean NOT NULL DEFAULT false, at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, id));
 REVOKE INSERT, UPDATE, DELETE ON tenants FROM app_rw;
 
 DO $$

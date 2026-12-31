@@ -11,7 +11,7 @@ from uuid import UUID
 
 import dramatiq
 
-from app.repositories.database import get_engine
+from app.repositories.database import get_engine, without_values
 from app.repositories.embedder import OpenAIEmbedder
 from app.repositories.mailer import SmtpMailer
 from app.repositories.queue import (
@@ -92,14 +92,16 @@ dramatiq.set_broker(broker)
     time_limit=settings.stale_seconds * 500,
 )
 def process_version(tenant_id: str, version_id: str) -> None:
-    process(
-        get_engine(),
-        storage,
-        embedder,
-        UUID(tenant_id),
-        UUID(version_id),
-        stale_seconds=settings.stale_seconds,
-    )
+    # The queue logs the traceback of whatever escapes a job.
+    with without_values():
+        process(
+            get_engine(),
+            storage,
+            embedder,
+            UUID(tenant_id),
+            UUID(version_id),
+            stale_seconds=settings.stale_seconds,
+        )
 
 
 @dramatiq.actor(
@@ -111,4 +113,5 @@ def process_version(tenant_id: str, version_id: str) -> None:
     time_limit=60_000,
 )
 def email_ticket(tenant_id: str, ticket_id: str) -> None:
-    send_ticket(get_engine(), mailer, UUID(tenant_id), UUID(ticket_id))
+    with without_values():
+        send_ticket(get_engine(), mailer, UUID(tenant_id), UUID(ticket_id))

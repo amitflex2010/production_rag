@@ -27,9 +27,10 @@ TABLES = [
     "feedback",
     "tickets",
     "audit_log",
+    "usage_log",
 ]
 READ_ONLY_FOR_APP = {"tenants"}
-APPEND_ONLY_FOR_APP = {"audit_log"}
+APPEND_ONLY_FOR_APP = {"audit_log", "usage_log"}
 NO_CONTEXT = "app.tenant_id|invalid input syntax for type uuid"
 
 
@@ -62,6 +63,7 @@ def seed(connection: Connection) -> UUID:
         "INSERT INTO feedback (tenant_id, message_id, rating) VALUES (:t, :msg, 1)",
         "INSERT INTO tickets (tenant_id, id, message_id) VALUES (:t, :ticket, :msg)",
         "INSERT INTO audit_log (tenant_id, actor, action) VALUES (:t, 'actor', 'action')",
+        "INSERT INTO usage_log (tenant_id, kind, latency_ms) VALUES (:t, 'question', 1)",
     ):
         connection.execute(text(statement), {**ids, "vector": vector})
     return ids["t"]
@@ -142,7 +144,7 @@ def test_a_tenant_cannot_insert_rows_for_another_tenant(world: World, table: str
             .one()
         )
     row.pop("search", None)
-    if table == "audit_log":
+    if table in APPEND_ONLY_FOR_APP:
         row.pop("id")
     columns = ", ".join(row)
     values = ", ".join(f":{name}" for name in row)

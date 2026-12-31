@@ -148,6 +148,22 @@ Credentials, and reset it as temporary. Nothing here
 edits or removes a tenant or user. If the Keycloak volume is removed, running it again recreates the users with new
 passwords, and they no longer see their saved chats. If the database is removed, remove the Keycloak volume too.
 
+## Usage and cost
+
+    make usage            # last 30 days; make usage DAYS=7
+
+For each tenant and UTC day: questions, how many failed, median, 95th percentile and slowest wait, tokens, failed
+model calls and estimated cost. The wait runs from the request until the answer is ready, not counting how it is
+then shown word by word. The stack must be running. Cost uses the prices in `backend/app/settings.py`, checked
+2026-12-31 (edit them and the date there when they change), so it is an estimate, and a new price re-prices past
+days. Developer commands such as
+`eval-answers` are not counted, and nothing from before this was added.
+
+## Logs
+
+PostgreSQL logs no errors or statements, and Keycloak no sign-in events, because both can name people or quote what
+they sent. To debug a database error, use the error type in the API or worker log and repeat the query by hand.
+
 ## Measuring answers
 
 `make eval-answers`, after `make upload-samples`, asks the 50 sample questions through the real search and answer
