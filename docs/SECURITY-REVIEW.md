@@ -7,6 +7,7 @@ real data is used.
 
 No open high-severity finding, by the rule below. One attack on answers succeeds and is recorded as a remaining risk.
 Unfixed operating system findings are accepted with a reason each, to be rechecked in 5.6.
+The repository owner accepted the remaining risk from false rules and the judgement on the XML library on 2027-01-01.
 
 ## What counts as open
 
