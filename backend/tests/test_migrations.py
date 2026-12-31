@@ -27,6 +27,7 @@ TABLES = {
     "feedback",
     "tickets",
     "audit_log",
+    "usage_log",
 }
 
 

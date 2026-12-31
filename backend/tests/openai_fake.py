@@ -34,6 +34,13 @@ def responses_reply(body: dict[str, Any], state: FakeOpenAI) -> dict[str, Any]:
         "object": "response",
         "model": body["model"],
         "status": state.response_status,
+        "usage": {
+            "input_tokens": 120,
+            "input_tokens_details": {"cached_tokens": 20},
+            "output_tokens": 30,
+            "output_tokens_details": {"reasoning_tokens": 10},
+            "total_tokens": 150,
+        },
         "output": [
             {
                 "type": "message",

@@ -13,6 +13,8 @@ import openai
 from openai.types.responses import ResponseFormatTextJSONSchemaConfigParam
 from pydantic import BaseModel, ConfigDict, SecretStr
 
+from app.repositories import metering
+
 ReasoningEffort = Literal["none", "low", "medium", "high"]
 Reply = TypeVar("Reply", bound=BaseModel)
 
@@ -135,7 +137,7 @@ class OpenAIAnswerer:
                 for n, p in enumerate(passages, 1)
             ],
         }
-        reply = self._ask(INSTRUCTIONS, data, FORMAT, ModelReply)
+        reply = self._ask("answer", INSTRUCTIONS, data, FORMAT, ModelReply)
         return reply or ModelReply(answered=False, answer="", citations=[])
 
     def rewrite(self, question: str, turns: Sequence[Turn]) -> str:
@@ -143,11 +145,12 @@ class OpenAIAnswerer:
             "earlier": [{"question": t.question, "answer": t.answer} for t in turns],
             "question": question,
         }
-        reply = self._ask(REWRITE_INSTRUCTIONS, data, REWRITE_FORMAT, Rewritten)
+        reply = self._ask("rewrite", REWRITE_INSTRUCTIONS, data, REWRITE_FORMAT, Rewritten)
         return reply.question if reply else question
 
     def _ask(
         self,
+        purpose: str,
         instructions: str,
         data: dict[str, Any],
         shape: ResponseFormatTextJSONSchemaConfigParam,
@@ -157,15 +160,19 @@ class OpenAIAnswerer:
         if self._client is None:
             raise AnswerUnavailable("No API key is set")
         try:
-            reply = self._client.responses.create(
-                model=self.model,
-                instructions=instructions,
-                input=json.dumps(data, ensure_ascii=False),
-                reasoning={"effort": self._effort},
-                text={"format": shape},
-                max_output_tokens=self._max_output_tokens,
-                store=False,
-            )
+            with metering.measured(purpose, self.model) as call:
+                reply = self._client.responses.create(
+                    model=self.model,
+                    instructions=instructions,
+                    input=json.dumps(data, ensure_ascii=False),
+                    reasoning={"effort": self._effort},
+                    text={"format": shape},
+                    max_output_tokens=self._max_output_tokens,
+                    store=False,
+                )
+                # Before the reply is judged: a cut-off or declined one is billed too.
+                call.took_tokens(reply.usage)
+                call.failed = reply.status != "completed"
             if reply.status != "completed":
                 raise AnswerUnavailable("The answer was cut off")
             if _declined(reply):

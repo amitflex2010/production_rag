@@ -4,6 +4,16 @@ name: helpdesk-test
 services:
   postgres:
     build: ./docker/postgres
+    # A database error message can quote what was sent, so errors stay out of the server log. It
+    # keeps startup, shutdown and fatal messages, and no statements.
+    command:
+      - postgres
+      - -c
+      - log_min_messages=log
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_error_verbosity=terse
     environment:
       # No password: reachable only on this private test network.
       POSTGRES_HOST_AUTH_METHOD: trust
@@ -29,6 +39,8 @@ services:
     command: ["start-dev", "--import-realm"]
     environment:
       KC_HEALTH_ENABLED: "true"
+      # Sign-in events name the user, so they are not logged.
+      KC_LOG_LEVEL: info,org.keycloak.events:off
       KC_HOSTNAME: http://keycloak:8080
       # Throwaway: this Keycloak is reachable only on the private test network.
       HELPDESK_SAMPLE_USER_PASSWORD: throwaway

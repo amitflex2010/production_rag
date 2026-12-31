@@ -21,6 +21,7 @@ from app.services.chunking import Chunk, chunk
 from app.services.embeddings import batches, embedding_text
 from app.services.parsing import Unreadable
 from app.services.sandbox import ParsingFailed, read_sections
+from app.services.usage import metered
 
 # The first attempt and 3 retries.
 MAX_ATTEMPTS = 4
@@ -69,7 +70,8 @@ def _embed(
     hashes = iter([row["content_hash"] for row in rows])
     for batch in batches([embedding_text(row["heading"], row["content"]) for row in rows]):
         try:
-            vectors = embedder.embed(batch)
+            with metered(engine, tenant_id):
+                vectors = embedder.embed(batch)
         except TimeLimitExceeded:
             # A slow service is not the file's fault, and the finished batches are saved.
             raise EmbeddingUnavailable("Waiting for OpenAI: it took too long") from None

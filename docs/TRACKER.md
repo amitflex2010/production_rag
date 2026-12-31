@@ -32,9 +32,9 @@ Status: Not started | In progress | Blocked | Done
 | 4.2 | Unanswered questions screen | Done | 2026-12-29 | 7a9e351, b3894f8, 1c2acba | Admin screen of unanswered questions without names, mark resolved (audited), migration 0010. 560 backend and 51 frontend tests, code and dependency scans pass. In a browser as an admin, with made-up questions put straight into the database (nothing sent to OpenAI): own tenant only, resolved and logged. Merged by PR #24 (9554e00). |
 | 4.3 | Answer feedback | Done | 2026-12-30 | ea73d3b, 5a391dd | Helpful / Not helpful with a comment on own answers; admin Ratings screen, migration 0011. 578 backend and 62 frontend tests, code and dependency scans pass. In a browser as an admin, with made-up data put straight into the database (nothing sent to OpenAI): rated and commented on an answer, saw it listed, and saw another answer's text withheld. Merged by PR #25 (ee18f6c). |
 | 4.4 | Escalation by email or ticket | Done | 2026-12-30 | e276f6d | Ticket per answer after a preview, emailed by the worker to a per-tenant support address; local inbox (Mailpit); migration 0012. 600 backend and 69 frontend tests, code, dependency and Mailpit image scans pass. Live, with a made-up chat and no OpenAI key: preview, send, email in the inbox; with the inbox stopped the worker retried and delivered once it was back; no address in its log. Merged by PR #26 (d13e279). CI did not run for the merge (Actions limit); `make security` passed locally on the same code on 2026-12-30, with unfixed image findings unchanged (API 53, Postgres 86 with 1 critical, Keycloak 1). |
-| 4.5 | Tenant and user setup | In progress | 2026-12-31 | a5058b1, f92b99a | `make new-tenant FILE=...` creates a tenant, departments, support address and Keycloak users with temporary passwords; safe to repeat. Keycloak now has a volume. Last full `make check`: 620 backend tests passed and 1 failed, a timing test of the background worker (`test_a_real_worker_waits_for_openai_and_then_finishes`, untouched by this story) on a run that took 15 minutes instead of 6; it passed on the earlier run of 618. Lint and types passed. `make scan-code` passed; `make security` passed before the last small fix. Run once from PowerShell on a throwaway stack; the new user's password still worked after Keycloak was recreated. On branch story/4.5, awaiting review in PR #28. |
+| 4.5 | Tenant and user setup | Done | 2026-12-31 | a5058b1, f92b99a | `make new-tenant FILE=...` creates a tenant, departments, support address and Keycloak users with temporary passwords; safe to repeat. Keycloak now has a volume. Last full `make check`: 620 backend tests passed and 1 failed, a timing test of the background worker (`test_a_real_worker_waits_for_openai_and_then_finishes`, untouched by this story) on a run that took 15 minutes instead of 6; it passed on the earlier run of 618. Lint and types passed. `make scan-code` passed; `make security` passed before the last small fix. Run once from PowerShell on a throwaway stack; the new user's password still worked after Keycloak was recreated. Merged by PR #28 (ee1809d). On story/5.1, which includes this code, 642 backend and 69 frontend tests passed (2026-12-31). |
 | 4.5 | Tenant and user setup | Not started | | | |
-| 5.1 | Monitoring and cost tracking | Not started | | | |
+| 5.1 | Monitoring and cost tracking | In progress | 2026-12-31 | | Each model call and question is recorded per tenant; `make usage` shows latency, tokens and estimated cost. Service logs no longer quote values. Lint, types, 642 backend tests, the log check and 69 frontend tests passed, the frontend in a second run alone (6 tests timed out on the slow machine inside `make check`); `make scan-code` 0 findings. `make usage` itself not yet run on a stack. On branch story/5.1. |
 | 5.2 | Tenant quotas | Not started | | | |
 | 5.3 | Load test | Not started | | | |
 | 5.4 | Security review | Not started | | | |
@@ -106,16 +106,18 @@ Status: Not started | In progress | Blocked | Done
 - A batch already on its way to OpenAI when a document is deleted cannot be recalled.
 - A version whose file can never be deleted is retried each minute with only a log warning (5.1).
 - Empty folders stay on the documents volume after removal.
-- Embedding cost is not recorded yet (5.1).
+- Embedding cost is not recorded yet (5.1). Done in 5.1.
 - JSON request bodies are read before the sign-in check, so `PUT /admin/documents/{id}/departments` accepts any size from anyone; limit it in 3.5. `POST /questions` (3.3) is the same. Done in 3.5: 16 KB.
 - The web server limits request bodies to 1 MB (nginx default): 4.1 must raise it for uploads through the web app. Done in 4.1.
 - No browser sign-in yet (3.4). Done in 3.4a. `/docs` and `/openapi.json` are open (settle by 5.4).
-- PostgreSQL error messages can still quote a value; log masking is 5.1.
+- PostgreSQL error messages can still quote a value; log masking is 5.1. Done in 5.1.
 - The development sign-in client and sample users must never be deployed (5.6).
 - Unfixed image findings are unchanged since Sprint 0: API 53, Postgres 86 (1 critical), Keycloak 1.
 - `main` has no branch protection.
 - Only the seed file sets a tenant's support address: 4.5's tenant command must set it. Done in 4.5.
 - Tenants and users cannot be edited or removed; do this before real data (5.6).
+- Tests that start a real worker allow 30 s and fail when the machine is short of memory (both stacks running).
+- No alerts for waiting files or versions that cannot be deleted, and no usage screen for tenant administrators.
 - Before real data: mail needs encryption and sign-in, and stored email addresses a retention rule (5.6).
 
 **Threat model review:** no new threats or changes proposed. T1 to T3 are tested; T11 is tested at the query only until 3.4.

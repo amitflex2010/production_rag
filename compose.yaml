@@ -3,6 +3,16 @@ name: helpdesk
 services:
   postgres:
     build: ./docker/postgres
+    # A database error message can quote what was sent, so errors stay out of the server log. It
+    # keeps startup, shutdown and fatal messages, and no statements.
+    command:
+      - postgres
+      - -c
+      - log_min_messages=log
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_error_verbosity=terse
     environment:
       POSTGRES_USER: ${HELPDESK_POSTGRES_USER:?set HELPDESK_POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${HELPDESK_POSTGRES_PASSWORD:?set HELPDESK_POSTGRES_PASSWORD in .env}
@@ -38,6 +48,8 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?set KEYCLOAK_ADMIN_USERNAME in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       KC_HEALTH_ENABLED: "true"
+      # Sign-in events name the user, so they are not logged.
+      KC_LOG_LEVEL: info,org.keycloak.events:off
       # Fixes the issuer in tokens, however Keycloak is reached.
       KC_HOSTNAME: http://127.0.0.1:8080
       HELPDESK_SAMPLE_USER_PASSWORD: ${HELPDESK_SAMPLE_USER_PASSWORD:?set HELPDESK_SAMPLE_USER_PASSWORD in .env}

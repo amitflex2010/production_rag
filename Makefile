@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images hooks new-tenant seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
+.PHONY: check lint typecheck test images hooks new-tenant usage seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -24,6 +24,7 @@ typecheck: images
 test: images
 	$(TEST_DB) down -v
 	$(TEST_DB) run --build --rm api-test
+	git -c alias.checklogs="!sh scripts/check-logs.sh" checklogs
 	$(TEST_DB) down -v
 	$(WEB) npm test
 
@@ -50,6 +51,10 @@ seed:
 new-tenant:
 	$(if $(FILE),,$(error name the tenant file: make new-tenant FILE=tenants/acme.json))
 	docker compose run --build --quiet-build --rm -T new-tenant < "$(FILE)"
+
+# Latency, tokens and estimated cost per tenant and day: make usage, or make usage DAYS=7.
+usage:
+	docker compose run --build --quiet-build --rm --no-deps migrate python -m app.usage_report $(DAYS)
 
 # Development only: seeds, then uploads the sample policies as each tenant's admin.
 upload-samples: seed

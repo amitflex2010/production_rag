@@ -9,6 +9,8 @@ from typing import Protocol
 import openai
 from pydantic import SecretStr
 
+from app.repositories import metering
+
 # The size of the vector column.
 DIMENSIONS = 1536
 
@@ -53,9 +55,11 @@ class OpenAIEmbedder:
         if self._client is None:
             raise EmbeddingUnavailable("Waiting for OpenAI: no API key is set")
         try:
-            reply = self._client.embeddings.create(
-                model=self.model, input=list(texts), encoding_format="float"
-            )
+            with metering.measured("embedding", self.model) as call:
+                reply = self._client.embeddings.create(
+                    model=self.model, input=list(texts), encoding_format="float"
+                )
+                call.took_tokens(reply.usage)
             data = sorted(reply.data, key=lambda item: item.index)
         except (openai.BadRequestError, openai.UnprocessableEntityError):
             raise EmbeddingRejected("OpenAI could not process the text") from None
