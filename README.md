@@ -192,7 +192,8 @@ the passages found to OpenAI. It saves nothing, and does not cover sign-in, the 
 ## Load test
 
 `make load-test` has 20 people ask the sample questions at once, through the web server, and fails unless 95% of the
-200 answers arrive in full within 8 seconds. A refused or failed question is a miss. It costs money at OpenAI and
+200 answers arrive in full within 8 seconds. A refused or failed question is a miss, and so is "I don't know" to a new
+question. It costs money at OpenAI and
 fills the sample users' chats, so use a stack you can throw away. First raise the per-person limit and load the
 sample documents (PowerShell):
 
@@ -200,6 +201,7 @@ sample documents (PowerShell):
 $env:HELPDESK_QUESTIONS_PER_MINUTE = "1000"; $env:HELPDESK_QUESTIONS_PER_DAY = "10000"
 docker compose up --build --wait
 make upload-samples
+# Wait until the Documents screen shows every file as Ready.
 make load-test
 ```
 

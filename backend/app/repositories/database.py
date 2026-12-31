@@ -35,7 +35,12 @@ def get_engine() -> Engine:
         pool_pre_ping=True,
         # Keeps bound values (later: emails, questions) out of error text, and so out of logs.
         hide_parameters=True,
-        connect_args={"options": f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"},
+        connect_args={
+            "options": f"-c statement_timeout={STATEMENT_TIMEOUT_MS}",
+            # A prepared statement can switch to a plan made for no tenant in particular, which
+            # for a large tenant runs past the statement limit (story 5.3).
+            "prepare_threshold": None,
+        },
     )
 
 

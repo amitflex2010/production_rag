@@ -1,6 +1,7 @@
 """Development only: 20 people ask the sample questions at once, through the web server.
 
-Passes if 95% of all questions are answered in full within 8 seconds. A failed request is a miss.
+Passes if 95% of all questions are answered in full within 8 seconds. A failed request is a miss,
+and so is "I don't know" to a new question, since every one asked has an answer in the samples.
 The questions go to the live models and are saved in the sample users' chats.
 Usage: python -m app.load_test <samples folder> [questions, default 200], with API_URL,
 AUTH_ISSUER and SAMPLE_USER_PASSWORD set. Raise the per-person question limit first.
@@ -138,7 +139,10 @@ def run(
 
 
 def _share(results: Sequence[Result]) -> float:
-    quick = sum(r.failure is None and r.seconds <= LIMIT_SECONDS for r in results)
+    quick = sum(
+        r.failure is None and r.seconds <= LIMIT_SECONDS and (r.answered or r.kind != "first")
+        for r in results
+    )
     return quick / len(results) if results else 0.0
 
 

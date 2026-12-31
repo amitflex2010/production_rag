@@ -21,6 +21,8 @@ DONE = [
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    # Connections waiting to be accepted; the default of 5 is too few for 20 at once.
+    request_queue_size = 64
 
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), Handler)
@@ -89,6 +91,19 @@ def test_95_in_100_must_finish_within_8_seconds(slow: int, expected: bool) -> No
 
 def test_a_failed_request_is_a_miss_however_quick() -> None:
     assert passed([result()] * 94 + [result(0.1, "HTTP 429")] * 6) is False
+
+
+def test_i_dont_know_to_a_first_question_is_a_miss_however_quick() -> None:
+    # Every planned question has an answer in the sample documents.
+    unknown = Result("first", 0.1, None, answered=False)
+
+    assert passed([result()] * 94 + [unknown] * 6) is False
+
+
+def test_a_follow_up_may_be_answered_with_i_dont_know() -> None:
+    unknown = Result("follow-up", 0.1, None, answered=False)
+
+    assert passed([result()] * 80 + [unknown] * 20) is True
 
 
 def test_nothing_measured_is_not_a_pass() -> None:
