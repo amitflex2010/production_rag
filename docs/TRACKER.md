@@ -10,7 +10,7 @@ Status: Not started | In progress | Blocked | Done
 | 0.4 | Coding standards and tracker in the repository | Done | 2026-12-26 | 499f7b4 | Merged by PR #4 (e36bc60). |
 | 0.5 | Continuous integration with GitHub Actions | Done | 2026-12-26 | 8b2d46c | Added 2026-12-26. Merged by PR #3 (43f2827). Passing run on Linux; a deliberate type error failed it and was reverted. |
 | 0.6 | Secret-check hook fix (added after 3.1) | Done | 2026-12-28 | a7d6d1e, ee01d88, 9bde5f2 | Merged by PR #16 (8845c13). The hook passed secrets committed with `commit -a`, `commit <file>` or in a worktree; history scan of all 81 commits found none. |
-| 0.7 | Manual CI | In progress | 2026-12-30 | 11e983c | The monthly Actions limit was reached. CI is started by hand and runs on `main` only; pull requests are no longer checked automatically, so `make check` and `make security` are run locally. On branch ci/manual-trigger, awaiting review in PR #27. |
+| 0.7 | Manual CI | Done | 2026-12-30 | 11e983c | The monthly Actions limit was reached. CI is started by hand and runs on `main` only; pull requests are no longer checked automatically, so `make check` and `make security` are run locally. Merged by PR #27 (f72d7b5). |
 | 1.1 | Database schema and migrations | Done | 2026-12-26 | 7eed4f7 | Merged by PR #5 (d0e8e4e). Migrations run up, down and up; tenant_id required on every table except tenants; 8 backend tests pass. Compose variables renamed to HELPDESK_POSTGRES_*. |
 | 1.2 | Row-level security and database roles | Done | 2026-12-26 | 54bed0d | Merged by PR #6 (31d27fe). app_rw cannot read, change or insert another tenant's rows; queries without context fail; upgrade from a 1.1 database works; 74 backend tests pass. |
 | 1.3 | Sign-in with Keycloak | Done | 2026-12-26 | ffd7432, 10f39bc | Merged by PR #7 (0cc23ab). Bad or missing tokens get 401; tenant and departments come from the token; verified against a real Keycloak; 110 backend tests pass. |
@@ -32,6 +32,7 @@ Status: Not started | In progress | Blocked | Done
 | 4.2 | Unanswered questions screen | Done | 2026-12-29 | 7a9e351, b3894f8, 1c2acba | Admin screen of unanswered questions without names, mark resolved (audited), migration 0010. 560 backend and 51 frontend tests, code and dependency scans pass. In a browser as an admin, with made-up questions put straight into the database (nothing sent to OpenAI): own tenant only, resolved and logged. Merged by PR #24 (9554e00). |
 | 4.3 | Answer feedback | Done | 2026-12-30 | ea73d3b, 5a391dd | Helpful / Not helpful with a comment on own answers; admin Ratings screen, migration 0011. 578 backend and 62 frontend tests, code and dependency scans pass. In a browser as an admin, with made-up data put straight into the database (nothing sent to OpenAI): rated and commented on an answer, saw it listed, and saw another answer's text withheld. Merged by PR #25 (ee18f6c). |
 | 4.4 | Escalation by email or ticket | Done | 2026-12-30 | e276f6d | Ticket per answer after a preview, emailed by the worker to a per-tenant support address; local inbox (Mailpit); migration 0012. 600 backend and 69 frontend tests, code, dependency and Mailpit image scans pass. Live, with a made-up chat and no OpenAI key: preview, send, email in the inbox; with the inbox stopped the worker retried and delivered once it was back; no address in its log. Merged by PR #26 (d13e279). CI did not run for the merge (Actions limit); `make security` passed locally on the same code on 2026-12-30, with unfixed image findings unchanged (API 53, Postgres 86 with 1 critical, Keycloak 1). |
+| 4.5 | Tenant and user setup | In progress | 2026-12-31 | | `make new-tenant FILE=...` creates a tenant, departments, support address and Keycloak users with temporary passwords; safe to repeat. Keycloak now has a volume. 618 backend and 69 frontend tests pass; `make check` and `make security` pass locally. Run once from PowerShell on a throwaway stack; the new user's password still worked after Keycloak was recreated. On branch story/4.5. |
 | 4.5 | Tenant and user setup | Not started | | | |
 | 5.1 | Monitoring and cost tracking | Not started | | | |
 | 5.2 | Tenant quotas | Not started | | | |
@@ -113,7 +114,8 @@ Status: Not started | In progress | Blocked | Done
 - The development sign-in client and sample users must never be deployed (5.6).
 - Unfixed image findings are unchanged since Sprint 0: API 53, Postgres 86 (1 critical), Keycloak 1.
 - `main` has no branch protection.
-- Only the seed file sets a tenant's support address: 4.5's tenant command must set it.
+- Only the seed file sets a tenant's support address: 4.5's tenant command must set it. Done in 4.5.
+- Tenants and users cannot be edited or removed; do this before real data (5.6).
 - Before real data: mail needs encryption and sign-in, and stored email addresses a retention rule (5.6).
 
 **Threat model review:** no new threats or changes proposed. T1 to T3 are tested; T11 is tested at the query only until 3.4.
@@ -166,3 +168,26 @@ signed-out callers are not limited.
 **Open:** saved chats are kept for ever and cannot be deleted (5.6); search speed under row-level security is
 unmeasured (5.3); the web server's 1 MB limit blocks large uploads through the web app (4.1); `main` has no
 branch protection.
+
+### Sprint 4: Product features (2026-12-31)
+
+**Done:** 4.1 to 4.4 are merged (PRs #23 to #26), with manual CI 0.7 (PR #27). 4.5 is built and awaits review on
+story/4.5; merging it completes Sprint 4.
+
+**Carried over:** nothing.
+
+**Test results:** 618 backend and 69 frontend tests pass. `make check` and `make security` pass locally. Unfixed image
+findings: API 54, Postgres 87 (1 critical), Keycloak 1; API and Postgres each gained one since the 4.4 scan.
+
+**Decisions made**
+- Administrators read unanswered and rated questions without names (two exceptions to T11).
+- A ticket email holds the question and the user's verified address, not the answer.
+- CI is started by hand, on `main` only: run `make check` and `make security` before merging.
+- Tenants and users are added by an operator command, which only adds; Keycloak keeps them in a volume.
+
+**Threat model review:** the changes are recorded in the threat model (the two T11 exceptions, escalation email,
+tenant setup); no further change proposed. A tenant made by the command is tested to see none of another's documents.
+
+**Open:** stored email addresses and saved chats are kept for ever; mail has no encryption or sign-in; tenants and
+users cannot be edited or removed (all 5.6); `main` has no branch protection.
+

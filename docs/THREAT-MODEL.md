@@ -29,6 +29,12 @@ T11 exception (story 4.3, accepted 2026-12-30): administrators also read rated q
 and the answer only where their departments allow every cited document. The buttons say so. The question and comment
 are shown whatever the departments, so either can carry a detail from a document the administrator may not read.
 
+Tenant setup (story 4.5, accepted 2026-12-31): `make new-tenant` holds the database role that works across tenants
+and the Keycloak admin login, in a one-off container; the API and worker have neither. Its input decides who is in
+which tenant, so whoever runs it is trusted. An address already in another tenant is refused. Temporary passwords are
+random, shown once on the operator's screen and must be replaced at first sign-in. Keycloak now keeps its users on a
+local volume.
+
 Escalation (story 4.4, accepted 2026-12-30): a person's verified address and question leave the app by email, to
 their own tenant's support address, after they are shown both and confirm. The answer is not sent. A rewritten
 follow-up question can carry a detail from an earlier answer. The local inbox has no encryption or sign-in:

@@ -1,3 +1,6 @@
+# Tenant files name real people: never commit
+tenants/
+
 # Secrets: never commit
 .env
 .env.*

@@ -124,3 +124,15 @@ class AuthSettings(BaseSettings):
     audience: str = Field(min_length=1)
     jwks_url: AnyHttpUrl
     jwks_timeout_seconds: float = 5
+
+
+class KeycloakSettings(BaseSettings):
+    """The identity provider's admin login, from KEYCLOAK_* variables, for tenant setup only."""
+
+    model_config = SettingsConfigDict(env_prefix="KEYCLOAK_")
+
+    url: AnyHttpUrl
+    realm: str = "helpdesk"
+    admin_username: str = Field(min_length=1)
+    admin_password: SecretStr = Field(min_length=1)
+    timeout_seconds: float = Field(default=10, gt=0, le=30)

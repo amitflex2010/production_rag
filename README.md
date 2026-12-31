@@ -13,8 +13,10 @@ Needs Docker with Compose.
 3. Open http://127.0.0.1:3000 and sign in as a sample user. Use `127.0.0.1`, not `localhost`: sign-in only returns
    to that address. The sample policies are loaded with `make upload-samples`.
 
-Keycloak reads the realm file only when its container is created. After changing it:
-`docker compose up --wait --force-recreate keycloak`.
+Keycloak keeps its users and settings in a volume. It reads the realm file, `HELPDESK_SAMPLE_USER_PASSWORD` and the
+`KEYCLOAK_ADMIN_*` login only while that volume is empty, so later changes to them are not applied. To start it again:
+`docker compose down`, `docker volume rm helpdesk_keycloak-data`, then `docker compose up --build --wait`. This also
+removes every user added with `make new-tenant`.
 
 | Service | Address |
 |---|---|
@@ -128,6 +130,22 @@ and the question (not the answer), and to which address. On confirming, a ticket
 retrying until it goes. Each tenant has its own support address: run `make seed` once to give the sample tenants
 theirs. Locally every email is caught by a test inbox at http://127.0.0.1:8025 and none is delivered.
 
+## Adding a tenant
+
+Copy `backend/samples/new-tenant.example.json` to `tenants/<name>.json` (that folder is never committed), fill it in,
+then, with the stack running:
+
+    make new-tenant FILE=tenants/<name>.json
+
+It creates the organisation, its departments and support address, and its users in Keycloak. Each new user gets a
+temporary password, printed once, which they replace at first sign-in; pass it to them safely. Listing an address
+vouches that it belongs to that person: escalation email is sent in their name.
+
+Running it again adds what is missing and leaves what exists unchanged. An organisation is recognised by its name,
+so do not give two the same one. An address that already belongs to another organisation is refused. Nothing here
+edits or removes a tenant or user. If the Keycloak volume is removed, running it again recreates the users with new
+passwords, and they no longer see their saved chats. If the database is removed, remove the Keycloak volume too.
+
 ## Measuring answers
 
 `make eval-answers`, after `make upload-samples`, asks the 50 sample questions through the real search and answer
@@ -167,8 +185,7 @@ expected answers and sources (`questions.json`). `make seed` loads the two tenan
 into the running stack. `make upload-samples` does that and then uploads the 24 policies through the API
 with their departments. Both are safe to repeat.
 
-Stop with `docker compose down` (add `-v` to delete the database and uploaded files).
-Keycloak has no volume, so `down` also discards its data. The sample realm is loaded again on a fresh start; changes made in the Keycloak admin console are lost.
+Stop with `docker compose down`. Adding `-v` deletes the database, the uploaded files and Keycloak's users.
 
 ## After cloning
 
