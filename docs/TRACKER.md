@@ -35,7 +35,7 @@ Status: Not started | In progress | Blocked | Done
 | 4.5 | Tenant and user setup | Done | 2026-12-31 | a5058b1, f92b99a | `make new-tenant FILE=...` creates a tenant, departments, support address and Keycloak users with temporary passwords; safe to repeat. Keycloak now has a volume. Last full `make check`: 620 backend tests passed and 1 failed, a timing test of the background worker (`test_a_real_worker_waits_for_openai_and_then_finishes`, untouched by this story) on a run that took 15 minutes instead of 6; it passed on the earlier run of 618. Lint and types passed. `make scan-code` passed; `make security` passed before the last small fix. Run once from PowerShell on a throwaway stack; the new user's password still worked after Keycloak was recreated. Merged by PR #28 (ee1809d). On story/5.1, which includes this code, 642 backend and 69 frontend tests passed (2026-12-31). |
 | 4.5 | Tenant and user setup | Not started | | | |
 | 5.1 | Monitoring and cost tracking | Done | 2026-12-31 | a342143 | Each model call and question is recorded per tenant; `make usage` shows latency, tokens and estimated cost. Service logs no longer quote values. Lint, types, 642 backend tests, the log check and 69 frontend tests passed, the frontend in a second run alone (6 tests timed out on the slow machine inside `make check`); `make scan-code` 0 findings. Then cache-write pricing was added: lint, types and the usage, migration, isolation and answer-model tests passed. `make usage` run from PowerShell on a throwaway stack with made-up rows; no planted value in that stack's logs. Merged by PR #29 (0bcebef). Token counts checked after merging with one real question: 1,037 in, 54 out, $0.0002, 7.2 s wait. |
-| 5.2 | Tenant quotas | Not started | | | |
+| 5.2 | Tenant quotas | In progress | 2026-12-31 | ef407ed | 5,000 questions a month and 100 uploads a day per tenant; `make quota` shows use and changes one tenant's limits. Migration 0014. On branch story/5.2. |
 | 5.3 | Load test | Not started | | | |
 | 5.4 | Security review | Not started | | | |
 | 5.5 | Backup and restore | Not started | | | |
@@ -98,7 +98,7 @@ Status: Not started | In progress | Blocked | Done
 - Under row-level security PostgreSQL does not use the keyword index for `app_rw` (checked with EXPLAIN); measure in 5.3.
 - A filtered vector search stops after pgvector's default 20,000 rows scanned; measure in 5.3.
 - Word parsing skips unaccepted tracked insertions and content controls (checked); text boxes and footnotes are probably skipped too (not checked). PDF headings are a best guess.
-- Admin uploads are not rate limited, nor are callers who are not signed in (5.2, 5.4). Attacks written as ordinary policy text were not tested (5.4).
+- Admin uploads are not rate limited, nor are callers who are not signed in (5.2, 5.4). Uploads: a daily quota since 5.2. Callers not signed in: still open (5.4). Attacks written as ordinary policy text were not tested (5.4).
 - Nothing creates `users` rows from sign-ins yet; needed by 3.4. Done in 3.4b, on the first saved question; no email is stored.
 - Saved chats cannot be deleted and are kept for ever: decide retention before real data (5.6).
 - While OpenAI is unavailable every waiting file is parsed again each minute, and nothing alerts anyone (5.1).
