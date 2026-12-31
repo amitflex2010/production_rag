@@ -1,0 +1,9 @@
+{
+  "name": "Fernhollow Studios",
+  "departments": ["HR", "IT"],
+  "support_email": "support@fernhollow.example",
+  "users": [
+    { "email": "admin@fernhollow.example", "departments": ["IT"], "admin": true },
+    { "email": "employee@fernhollow.example", "departments": ["HR"] }
+  ]
+}

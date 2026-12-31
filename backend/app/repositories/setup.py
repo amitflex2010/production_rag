@@ -5,6 +5,15 @@ from uuid import UUID, uuid4
 from sqlalchemy import Connection, text
 
 
+def find_tenants(connection: Connection, name: str) -> list[tuple[UUID, str | None]]:
+    """The id and support address of every tenant with this name, whatever its letter case."""
+    found = connection.execute(
+        text("SELECT id, support_email FROM tenants WHERE lower(name) = lower(:name)"),
+        {"name": name},
+    )
+    return [(row.id, row.support_email) for row in found]
+
+
 def ensure_tenant(
     connection: Connection,
     tenant_id: UUID,

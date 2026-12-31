@@ -32,6 +32,8 @@ services:
       KC_HOSTNAME: http://keycloak:8080
       # Throwaway: this Keycloak is reachable only on the private test network.
       HELPDESK_SAMPLE_USER_PASSWORD: throwaway
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: throwaway
     volumes:
       - ./docker/keycloak/helpdesk-realm.json:/opt/keycloak/data/import/helpdesk-realm.json:ro
     healthcheck:
@@ -64,6 +66,9 @@ services:
       AUTH_AUDIENCE: helpdesk-api
       AUTH_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
       SAMPLE_USER_PASSWORD: throwaway
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_USERNAME: admin
+      KEYCLOAK_ADMIN_PASSWORD: throwaway
       QUEUE_URL: redis://redis:6379/0
       TEST_MAIL_HOST: mailpit
     depends_on:

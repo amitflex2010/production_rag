@@ -31,6 +31,8 @@ services:
     image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm"]
     volumes:
+      # Keeps users and settings. The realm file is read only while this is empty.
+      - keycloak-data:/opt/keycloak/data
       - ./docker/keycloak/helpdesk-realm.json:/opt/keycloak/data/import/helpdesk-realm.json:ro
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?set KEYCLOAK_ADMIN_USERNAME in .env}
@@ -186,6 +188,28 @@ services:
       api:
         condition: service_healthy
 
+  # Run by "make new-tenant FILE=...": creates a tenant and its users from the file on its input.
+  # The only part of the application given the Keycloak admin login.
+  new-tenant:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: runtime
+    command: ["python", "-m", "app.new_tenant"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
+      DB_USER: helpdesk_admin
+      DB_PASSWORD: ${HELPDESK_ADMIN_DB_PASSWORD:?set HELPDESK_ADMIN_DB_PASSWORD in .env}
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?set KEYCLOAK_ADMIN_USERNAME in .env}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+
   web:
     build:
       context: ./frontend
@@ -206,3 +230,4 @@ services:
 volumes:
   postgres-data:
   documents-data:
+  keycloak-data:

@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images hooks seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
+.PHONY: check lint typecheck test images hooks new-tenant seed upload-samples eval-search eval-answers check-injection record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -45,6 +45,11 @@ endef
 # Development only: loads the sample tenants and departments into the running stack.
 seed:
 	docker compose run --build --rm -v "$(CURDIR)/backend/samples:/srv/samples:ro" migrate python -m app.seed samples/tenants.json
+
+# Creates a tenant and its users: make new-tenant FILE=tenants/acme.json. Safe to repeat.
+new-tenant:
+	$(if $(FILE),,$(error name the tenant file: make new-tenant FILE=tenants/acme.json))
+	docker compose run --build --quiet-build --rm -T new-tenant < "$(FILE)"
 
 # Development only: seeds, then uploads the sample policies as each tenant's admin.
 upload-samples: seed

@@ -3,14 +3,16 @@
 import base64
 import hashlib
 import html
+import json
 import os
 import re
 import secrets
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx2
 import pytest
@@ -23,9 +25,12 @@ from app.api.auth import get_verifier
 from app.api.documents import get_queue, get_storage
 from app.main import app
 from app.repositories.database import database_url, get_engine
+from app.repositories.directory import KeycloakDirectory
 from app.repositories.queue import DramatiqQueue
 from app.repositories.setup import ensure_tenant
 from app.repositories.storage import LocalStorage
+from app.services.tenant_setup import Person
+from app.settings import KeycloakSettings
 from app.upload_samples import upload_samples
 from tests.samples import SAMPLES, load
 from tests.seed import seed_documents
@@ -290,3 +295,142 @@ def test_the_browser_client_takes_no_passwords_directly() -> None:
 
     assert response.status_code == 400
     assert response.json()["error"] == "unauthorized_client"
+
+
+# Story 4.5: a new organisation, made by the command and signed in to as its users would.
+def new_tenant(spec: dict[str, Any]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["python", "-m", "app.new_tenant"],
+        input=json.dumps(spec),
+        cwd=SAMPLES.parent,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def organisation() -> dict[str, Any]:
+    # Unique each time: Keycloak keeps its users while the test database is emptied.
+    mark = uuid4().hex[:8]
+    return {
+        "name": f"Fernhollow {mark}",
+        "departments": ["HR", "IT"],
+        "support_email": f"support@{mark}.example",
+        "users": [{"email": f"admin@{mark}.example", "departments": ["IT"], "admin": True}],
+    }
+
+
+def form_action(page: str, form: str) -> str:
+    action = re.search(rf'id="{form}"[^>]*?action="([^"]+)"', page)
+    assert action, f"the page has no {form}"
+    return html.unescape(action.group(1))
+
+
+def first_sign_in(username: str, temporary: str, chosen: str) -> str:
+    """Signs in through the web app's pages, choosing a password as asked. Returns a token."""
+    verifier = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(verifier.encode()).digest()
+    page = authorization(challenge=base64.urlsafe_b64encode(digest).decode().rstrip("="))
+    jar = dict(page.cookies.items())
+
+    def submit(url: str, data: dict[str, str]) -> httpx2.Response:
+        # Keycloak marks its cookies Secure, and the test network is plain HTTP.
+        cookies = "; ".join(f"{name}={value}" for name, value in jar.items())
+        response = httpx2.post(url, data=data, headers={"Cookie": cookies}, timeout=10)
+        jar.update(response.cookies.items())
+        return response
+
+    reply = submit(
+        form_action(page.text, "kc-form-login"), {"username": username, "password": temporary}
+    )
+    if reply.status_code == 302 and not reply.headers["location"].startswith(WEB_APP):
+        cookies = "; ".join(f"{name}={value}" for name, value in jar.items())
+        reply = httpx2.get(reply.headers["location"], headers={"Cookie": cookies}, timeout=10)
+        jar.update(reply.cookies.items())
+    reply = submit(
+        form_action(reply.text, "kc-passwd-update-form"),
+        {"password-new": chosen, "password-confirm": chosen},
+    )
+    assert reply.status_code == 302 and reply.headers["location"].startswith(WEB_APP), reply.text
+    exchanged = httpx2.post(
+        f"{REALM_URL}/protocol/openid-connect/token",
+        data={
+            "grant_type": "authorization_code",
+            "client_id": "helpdesk-web",
+            "code": parse_qs(urlsplit(reply.headers["location"]).query)["code"][0],
+            "redirect_uri": WEB_APP,
+            "code_verifier": verifier,
+        },
+        timeout=10,
+    )
+    return str(exchanged.json()["access_token"])
+
+
+def test_one_command_makes_a_tenant_whose_admin_can_sign_in_and_sees_only_its_own(
+    client: TestClient, documents: None
+) -> None:
+    spec = organisation()
+    email = spec["users"][0]["email"]
+
+    result = new_tenant(spec)
+
+    assert result.returncode == 0, result.stderr
+    shown = re.search(rf"{email}  temporary password: (\S+)", result.stdout)
+    assert shown, result.stdout
+    refused = httpx2.post(
+        f"{REALM_URL}/protocol/openid-connect/token",
+        data={
+            "grant_type": "password",
+            "client_id": "helpdesk-dev-cli",
+            "username": email,
+            "password": shown.group(1),
+        },
+        timeout=10,
+    )
+    assert refused.status_code != 200, "a temporary password must be changed first"
+
+    token = first_sign_in(email, shown.group(1), secrets.token_urlsafe(16))
+
+    body = me(client, token).json()
+    assert (body["departments"], sorted(body["roles"])) == (["IT"], ["admin", "employee"])
+    assert body["tenant_id"] not in (TENANT_A, TENANT_B)
+    assert get_verifier().verify(token).email == email
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/documents", headers=headers).json() == []
+    assert client.get("/admin/documents", headers=headers).json() == []
+
+    again = new_tenant(spec)
+    assert again.returncode == 0, again.stderr
+    assert "temporary password" not in again.stdout
+    assert f"{email} already exists; left as it is." in again.stdout
+
+    # An account a stopped run left without a password is finished by the next one.
+    half = Person(email=f"half@{email.split('@')[1]}", departments=["HR"])
+    KeycloakDirectory(KeycloakSettings()).create(half, body["tenant_id"])
+    spec["users"].append(half.model_dump(include={"email", "departments"}))
+    finished = new_tenant(spec)
+    assert f"{half.email}  temporary password: " in finished.stdout, finished.stderr
+
+
+def test_the_command_refuses_an_address_from_another_organisation(
+    client: TestClient, documents: None
+) -> None:
+    spec = organisation()
+    spec["users"].append({"email": "hr.user@tenant-a.example", "departments": ["HR"]})
+
+    result = new_tenant(spec)
+
+    assert result.returncode == 1
+    assert "hr.user@tenant-a.example already belongs to another account" in result.stderr
+    assert "temporary password" not in result.stdout
+    headers = {"Authorization": f"Bearer {tokens('hr.user@tenant-a.example')['access_token']}"}
+    assert client.get("/me", headers=headers).json()["tenant_id"] == TENANT_A
+
+
+def test_the_directory_signs_in_again_when_its_admin_token_has_expired() -> None:
+    directory = KeycloakDirectory(KeycloakSettings())
+    directory._token = "expired"
+
+    (found,) = directory.find("hr.user@tenant-a.example")
+
+    assert (found.tenant_id, found.departments, found.has_password) == (TENANT_A, ["HR"], True)
