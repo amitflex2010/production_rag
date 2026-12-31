@@ -22,6 +22,8 @@ class Call:
     tokens_out: int | None = None
     # The part of tokens_in that is billed at the cached rate.
     tokens_cached: int | None = None
+    # The part of tokens_in that is billed at the cache-write rate.
+    tokens_cache_write: int | None = None
     failed: bool = False
 
     def took_tokens(self, usage: Any) -> None:
@@ -30,6 +32,7 @@ class Call:
         self.tokens_out = _count(usage, "output_tokens")
         details = getattr(usage, "input_tokens_details", None)
         self.tokens_cached = _count(details, "cached_tokens")
+        self.tokens_cache_write = _count(details, "cache_write_tokens")
 
 
 def _count(source: Any, *names: str) -> int | None:

@@ -15,8 +15,8 @@ def insert(connection: Connection, tenant_id: UUID, calls: Sequence[Call]) -> No
     connection.execute(
         text(
             "INSERT INTO usage_log (tenant_id, kind, model, latency_ms, tokens_in, tokens_out, "
-            "tokens_cached, failed) VALUES (:tenant_id, :kind, :model, :latency_ms, :tokens_in, "
-            ":tokens_out, :tokens_cached, :failed)"
+            "tokens_cached, tokens_cache_write, failed) VALUES (:tenant_id, :kind, :model, "
+            ":latency_ms, :tokens_in, :tokens_out, :tokens_cached, :tokens_cache_write, :failed)"
         ),
         [{"tenant_id": tenant_id, **asdict(call)} for call in calls],
     )
@@ -47,7 +47,8 @@ def tokens(connection: Connection, since: date) -> Sequence[RowMapping]:
         "SELECT tenant_id, (at AT TIME ZONE 'UTC')::date AS day, model, "
         "coalesce(sum(tokens_in), 0) AS tokens_in, "
         "coalesce(sum(tokens_out), 0) AS tokens_out, "
-        "coalesce(sum(tokens_cached), 0) AS tokens_cached "
+        "coalesce(sum(tokens_cached), 0) AS tokens_cached, "
+        "coalesce(sum(tokens_cache_write), 0) AS tokens_cache_write "
         "FROM usage_log WHERE model IS NOT NULL "
         "AND at >= (CAST(:since AS timestamp) AT TIME ZONE 'UTC') "
         "GROUP BY tenant_id, day, model"

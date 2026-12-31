@@ -144,6 +144,8 @@ class Price(BaseModel):
 
     input: Decimal
     cached_input: Decimal
+    # For input written to the cache, in place of the input rate.
+    cache_write: Decimal
     output: Decimal
 
 
@@ -155,10 +157,16 @@ class UsageSettings(BaseSettings):
     # From developers.openai.com. Long prompts (over 272k tokens) cost more; ours are far shorter.
     prices: dict[str, Price] = {
         "gpt-6-luna": Price(
-            input=Decimal("0.10"), cached_input=Decimal("0.01"), output=Decimal("0.50")
+            input=Decimal("0.10"),
+            cached_input=Decimal("0.01"),
+            cache_write=Decimal("0.125"),
+            output=Decimal("0.50"),
         ),
         "text-embedding-3-small": Price(
-            input=Decimal("0.02"), cached_input=Decimal("0.02"), output=Decimal("0")
+            input=Decimal("0.02"),
+            cached_input=Decimal("0.02"),
+            cache_write=Decimal("0.02"),
+            output=Decimal("0"),
         ),
     }
     prices_date: str = "2026-12-31"

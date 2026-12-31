@@ -154,8 +154,9 @@ passwords, and they no longer see their saved chats. If the database is removed,
 
 For each tenant and UTC day: questions, how many failed, median, 95th percentile and slowest wait, tokens, failed
 model calls and estimated cost. The wait runs from the request until the answer is ready, not counting how it is
-then shown word by word. Cost uses the prices in `backend/app/settings.py` (checked 2026-12-31; override with
-`USAGE_PRICES`), so it is an estimate, and changing a price re-prices past days. Developer commands such as
+then shown word by word. The stack must be running. Cost uses the prices in `backend/app/settings.py`, checked
+2026-12-31 (edit them and the date there when they change), so it is an estimate, and a new price re-prices past
+days. Developer commands such as
 `eval-answers` are not counted, and nothing from before this was added.
 
 ## Logs

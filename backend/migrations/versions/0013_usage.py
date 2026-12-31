@@ -19,6 +19,7 @@ UPGRADE = (
       tokens_in int,
       tokens_out int,
       tokens_cached int,
+      tokens_cache_write int,
       latency_ms int NOT NULL,
       failed boolean NOT NULL DEFAULT false,
       at timestamptz NOT NULL DEFAULT now(),

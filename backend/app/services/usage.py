@@ -86,8 +86,9 @@ def report(connection: Connection, since: date, prices: Mapping[str, Price]) -> 
             cost = None
         else:
             cost += (
-                (row["tokens_in"] - row["tokens_cached"]) * price.input
+                (row["tokens_in"] - row["tokens_cached"] - row["tokens_cache_write"]) * price.input
                 + row["tokens_cached"] * price.cached_input
+                + row["tokens_cache_write"] * price.cache_write
                 + row["tokens_out"] * price.output
             ) / 1_000_000
         used[key] = (tokens_in + row["tokens_in"], tokens_out + row["tokens_out"], cost)

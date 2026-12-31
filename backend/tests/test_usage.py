@@ -30,10 +30,16 @@ from tests.tokens import AUDIENCE, ISSUER, OTHER_TENANT, TENANT, StaticKeys, tok
 
 PRICES = {
     "gpt-6-luna": Price(
-        input=Decimal("0.10"), cached_input=Decimal("0.01"), output=Decimal("0.50")
+        input=Decimal("0.10"),
+        cached_input=Decimal("0.01"),
+        cache_write=Decimal("0.125"),
+        output=Decimal("0.50"),
     ),
     "text-embedding-3-small": Price(
-        input=Decimal("0.02"), cached_input=Decimal("0.02"), output=Decimal("0")
+        input=Decimal("0.02"),
+        cached_input=Decimal("0.02"),
+        cache_write=Decimal("0.02"),
+        output=Decimal("0"),
     ),
 }
 ANSWER = json.dumps({"answered": True, "answer": "25 days.", "citations": [1]})
@@ -81,7 +87,8 @@ def post(client: TestClient, path: str, body: dict[str, object], tenant: str = T
 
 def recorded(engine: Engine, tenant: str = TENANT) -> list[tuple[object, ...]]:
     query = text(
-        "SELECT kind, model, tokens_in, tokens_out, tokens_cached, failed FROM usage_log "
+        "SELECT kind, model, tokens_in, tokens_out, tokens_cached, tokens_cache_write, failed "
+        "FROM usage_log "
         "WHERE tenant_id = :t ORDER BY id"
     )
     with engine.connect() as connection:
@@ -102,9 +109,9 @@ def test_a_question_records_each_call_and_the_whole_wait(
     assert post(client, "/questions", {"question": "alpha?"}) == 200
 
     assert recorded(admin_db) == [
-        ("search", "text-embedding-3-small", 1, None, None, False),
-        ("answer", "gpt-6-luna", 120, 30, 20, False),
-        ("question", None, None, None, None, False),
+        ("search", "text-embedding-3-small", 1, None, None, None, False),
+        ("answer", "gpt-6-luna", 120, 30, 20, 10, False),
+        ("question", None, None, None, None, None, False),
     ]
     assert recorded(admin_db, OTHER_TENANT) == []
     with admin_db.connect() as connection:
@@ -147,8 +154,8 @@ def test_a_cut_off_answer_keeps_its_tokens_and_counts_as_failed(
     assert post(client, "/questions", {"question": "alpha?"}) == 503
 
     assert recorded(admin_db)[1:] == [
-        ("answer", "gpt-6-luna", 120, 30, 20, True),
-        ("question", None, None, None, None, True),
+        ("answer", "gpt-6-luna", 120, 30, 20, 10, True),
+        ("question", None, None, None, None, None, True),
     ]
 
 
@@ -198,13 +205,21 @@ def test_a_call_that_fails_is_recorded_without_tokens(openai_server: FakeOpenAI)
 def insert(
     engine: Engine, tenant: str, kind: str, model: str | None, ms: int, **more: object
 ) -> None:
-    row = {"tokens_in": None, "tokens_out": None, "tokens_cached": None, "failed": False} | more
+    row = (
+        {"tokens_in": None, "tokens_out": None, "tokens_cached": None}
+        | {
+            "tokens_cache_write": None,
+            "failed": False,
+        }
+        | more
+    )
     with engine.begin() as connection:
         connection.execute(
             text(
                 "INSERT INTO usage_log (tenant_id, kind, model, latency_ms, tokens_in, "
-                "tokens_out, tokens_cached, failed, at) VALUES (:tenant, :kind, :model, :ms, "
-                ":tokens_in, :tokens_out, :tokens_cached, :failed, '2026-12-30T23:30:00Z')"
+                "tokens_out, tokens_cached, tokens_cache_write, failed, at) "
+                "VALUES (:tenant, :kind, :model, :ms, :tokens_in, :tokens_out, :tokens_cached, "
+                ":tokens_cache_write, :failed, '2026-12-30T23:30:00Z')"
             ),
             {"tenant": tenant, "kind": kind, "model": model, "ms": ms, **row},
         )
@@ -224,6 +239,7 @@ def test_the_report_gives_each_tenant_its_own_latency_tokens_and_cost(
         tokens_in=1_000_000,
         tokens_out=200_000,
         tokens_cached=400_000,
+        tokens_cache_write=100_000,
     )
     insert(admin_db, TENANT, "embedding", "text-embedding-3-small", 100, tokens_in=500_000)
     insert(admin_db, OTHER_TENANT, "answer", "unpriced-model", 100, tokens_in=10, tokens_out=1)
@@ -235,12 +251,13 @@ def test_the_report_gives_each_tenant_its_own_latency_tokens_and_cost(
     assert (mine.day, mine.questions, mine.failed) == (date(2026, 12, 30), 3, 1)
     assert (mine.median_ms, mine.p95_ms, mine.slowest_ms) == (2000, 8300, 9000)
     assert (mine.tokens_in, mine.tokens_out) == (1_500_000, 200_000)
-    # 600k at 0.10, 400k at 0.01, 200k at 0.50 and 500k at 0.02, per million.
-    assert mine.cost == Decimal("0.174")
+    # Of 1M input: 500k at 0.10, 400k cached at 0.01 and 100k cache writes at 0.125. Then 200k
+    # output at 0.50 and 500k embedded at 0.02, all per million.
+    assert mine.cost == Decimal("0.1765")
     other = rows[UUID(OTHER_TENANT)]
     assert (other.questions, other.median_ms, other.cost) == (0, None, None)
     printed = table(list(rows.values()))
-    assert "$0.1740" in printed and "no price" in printed
+    assert "$0.1765" in printed and "no price" in printed
 
 
 def test_the_report_leaves_out_days_before_the_start(admin_db: Engine) -> None:  # noqa: F811

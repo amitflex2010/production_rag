@@ -117,7 +117,7 @@ REVOKE UPDATE, DELETE ON audit_log FROM app_rw;
 CREATE TABLE usage_log (
   tenant_id uuid NOT NULL REFERENCES tenants, id bigint GENERATED ALWAYS AS IDENTITY,
   kind text NOT NULL CHECK (kind IN ('question','search','rewrite','answer','embedding')),
-  model text, tokens_in int, tokens_out int, tokens_cached int, latency_ms int NOT NULL,
+  model text, tokens_in int, tokens_out int, tokens_cached int, tokens_cache_write int, latency_ms int NOT NULL,
   failed boolean NOT NULL DEFAULT false, at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, id));
 REVOKE INSERT, UPDATE, DELETE ON tenants FROM app_rw;
