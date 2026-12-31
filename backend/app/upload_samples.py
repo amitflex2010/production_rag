@@ -56,22 +56,27 @@ def upload_samples(folder: Path, token_for: Callable[[str], str], send: Send) ->
     return uploaded
 
 
+def password_token(issuer: str, username: str, password: str) -> str:
+    """Development only: the sample sign-in client takes a password directly."""
+    form = urllib.parse.urlencode(
+        {
+            "grant_type": "password",
+            "client_id": "helpdesk-dev-cli",
+            "username": username,
+            "password": password,
+        }
+    ).encode()
+    url = f"{issuer}/protocol/openid-connect/token"
+    with urllib.request.urlopen(url, form, timeout=10) as response:
+        return str(json.load(response)["access_token"])
+
+
 def main() -> None:
     api, issuer = os.environ["API_URL"], os.environ["AUTH_ISSUER"]
     password = os.environ["SAMPLE_USER_PASSWORD"]
 
     def token_for(username: str) -> str:
-        form = urllib.parse.urlencode(
-            {
-                "grant_type": "password",
-                "client_id": "helpdesk-dev-cli",
-                "username": username,
-                "password": password,
-            }
-        ).encode()
-        url = f"{issuer}/protocol/openid-connect/token"
-        with urllib.request.urlopen(url, form, timeout=10) as response:
-            return str(json.load(response)["access_token"])
+        return password_token(issuer, username, password)
 
     def send(method: str, path: str, token: str, body: bytes, content_type: str) -> Any:
         headers = {"Authorization": f"Bearer {token}", "Content-Type": content_type}

@@ -206,6 +206,19 @@ services:
       api:
         condition: service_healthy
 
+  # Development only, run by "make load-test": 20 people ask at once, through the web server.
+  load-test:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: runtime
+    environment:
+      API_URL: http://web:8080/api
+      AUTH_ISSUER: http://keycloak:8080/realms/helpdesk
+      SAMPLE_USER_PASSWORD: ${HELPDESK_SAMPLE_USER_PASSWORD:?set HELPDESK_SAMPLE_USER_PASSWORD in .env}
+    volumes:
+      - ./backend/samples:/srv/samples:ro
+
   # Run by "make new-tenant FILE=...": creates a tenant and its users from the file on its input.
   # The only part of the application given the Keycloak admin login.
   new-tenant:
