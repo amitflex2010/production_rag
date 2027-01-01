@@ -160,7 +160,9 @@ export function Documents({
     <>
       {message && <p role="alert">{message}</p>}
 
+      <p className="note">PDF, Word or text, up to 20 MB</p>
       <form
+        className="panel upload"
         aria-label="Upload a document"
         onSubmit={(event) => {
           void submit(event);
@@ -190,25 +192,25 @@ export function Documents({
         </label>
         <Choices all={all} chosen={chosen} onChange={setChosen} />
         {chosen.length === 0 && <p>No department chosen: nobody will get answers from this.</p>}
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="primary" disabled={busy}>
           Upload
         </button>
       </form>
 
       {!documents && !message && <p>Loading…</p>}
       {documents?.length === 0 && <p>No documents yet.</p>}
-      <ul aria-label="Documents">
+      <ul aria-label="Documents" className="list documents">
         {documents?.map((document) => (
           <li key={document.id}>
             <h3>{document.title}</h3>
-            <p>{statusText(document)}</p>
-            <p>
+            <p className={`status ${document.status ?? ""}`}>{statusText(document)}</p>
+            <p className="departments">
               {document.departments.length > 0
                 ? `Departments: ${document.departments.join(", ")}`
                 : "No department: not used in answers"}
             </p>
             {editing?.id === document.id ? (
-              <>
+              <div className="tools">
                 <Choices
                   all={all}
                   chosen={editing.codes}
@@ -234,14 +236,15 @@ export function Documents({
                 >
                   Cancel
                 </button>
-              </>
+              </div>
             ) : deleting === document.id ? (
-              <>
+              <div className="tools">
                 <p>
                   This cannot be undone. Saved answers that cite this document will be hidden.
                 </p>
                 <button
                   type="button"
+                  className="danger"
                   disabled={busy}
                   onClick={() => {
                     setDeleting(undefined);
@@ -258,9 +261,9 @@ export function Documents({
                 >
                   Cancel
                 </button>
-              </>
+              </div>
             ) : (
-              <>
+              <div className="tools">
                 <button
                   type="button"
                   onClick={() => {
@@ -271,13 +274,14 @@ export function Documents({
                 </button>
                 <button
                   type="button"
+                  className="danger-quiet"
                   onClick={() => {
                     setDeleting(document.id);
                   }}
                 >
                   Delete
                 </button>
-                <label>
+                <label className="pick">
                   Replace file
                   <input
                     type="file"
@@ -293,7 +297,7 @@ export function Documents({
                     }}
                   />
                 </label>
-              </>
+              </div>
             )}
           </li>
         ))}
