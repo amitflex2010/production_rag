@@ -81,6 +81,11 @@ export function App({ auth }: { auth: Auth }) {
   const openedHeading = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  // False once the reader scrolls up, so an arriving answer does not pull them back down.
+  const following = useRef(true);
+  // The source button that opened the panel, and whether Close was just used.
+  const opener = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
   const openedSource = opened?.source;
   const openedDocument = opened?.document;
   const latest = exchanges.at(-1);
@@ -90,16 +95,21 @@ export function App({ auth }: { auth: Auth }) {
   // Tells a screen reader that the document opened.
   useEffect(() => {
     openedHeading.current?.focus();
+    // After the render, as the chat may be hidden behind the panel until then.
+    if (!openedSource && closed.current) opener.current?.focus();
+    closed.current = false;
   }, [openedSource]);
 
   useEffect(() => {
     const cited = panel.current?.querySelector('section[aria-current="true"]');
-    if (cited && "scrollIntoView" in cited) cited.scrollIntoView({ block: "center" });
+    if (cited && "scrollIntoView" in cited) cited.scrollIntoView({ block: "start" });
   }, [openedDocument]);
 
   // The question box stays put, so the newest answer is brought to it.
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
+    if (scroller.current && following.current) {
+      scroller.current.scrollTop = scroller.current.scrollHeight;
+    }
   }, [grown, view]);
 
   useEffect(() => {
@@ -159,6 +169,7 @@ export function App({ auth }: { auth: Auth }) {
   }, [signedIn, refresh]);
 
   function show(id: string | undefined, shown: Exchange[]) {
+    following.current = true;
     setView("chat");
     setChat(id);
     setExchanges(shown);
@@ -167,6 +178,9 @@ export function App({ auth }: { auth: Auth }) {
   }
 
   async function reopen(id: string) {
+    // At once, so that a failure is reported where it can be seen.
+    setView("chat");
+    setChatError("");
     setLoading(true);
     try {
       const turns = await chatTurns(await token(), id);
@@ -204,6 +218,7 @@ export function App({ auth }: { auth: Auth }) {
     const id = exchanges.length;
     setQuestion("");
     setChatError("");
+    following.current = true;
     let started: string | undefined;
     setExchanges([
       ...exchanges,
@@ -305,7 +320,7 @@ export function App({ auth }: { auth: Auth }) {
                       type="button"
                       className="item"
                       disabled={busy}
-                      aria-current={saved.id === chat}
+                      aria-current={view === "chat" && saved.id === chat}
                       onClick={() => {
                         void reopen(saved.id);
                       }}
@@ -365,7 +380,14 @@ export function App({ auth }: { auth: Auth }) {
         {view === "chat" && (
           <div className={opened ? "chat split" : "chat"}>
             <div className="talk">
-              <div className="scroll" ref={scroller}>
+              <div
+                className="scroll"
+                ref={scroller}
+                onScroll={(event) => {
+                  const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+                  following.current = scrollHeight - scrollTop - clientHeight < 80;
+                }}
+              >
                 <div className="column">
                   {exchanges.length === 0 && !loading && (
                     <p className="empty">Ask about a company policy</p>
@@ -386,7 +408,8 @@ export function App({ auth }: { auth: Auth }) {
                                 <button
                                   type="button"
                                   aria-current={source === openedSource}
-                                  onClick={() => {
+                                  onClick={(event) => {
+                                    opener.current = event.currentTarget;
                                     void open(source);
                                   }}
                                 >
@@ -472,6 +495,7 @@ export function App({ auth }: { auth: Auth }) {
                     type="button"
                     className="quiet"
                     onClick={() => {
+                      closed.current = true;
                       setOpened(undefined);
                     }}
                   >
