@@ -40,7 +40,7 @@ Status: Not started | In progress | Blocked | Done
 | 5.4 | Security review | Done | 2027-01-01 | dadd101 | Report in docs/SECURITY-REVIEW.md. No open high finding by the agreed rule; unfixed image findings accepted with reasons, and the libxml2 copy inside `lxml` checked by hand. API documentation pages off, 30 API requests a second per address, 12-character passwords. `make check` passed in one run (687 backend, 71 web); `make scan-code` 0 findings; dependency and image scans ran before these changes. Merged by PR #32 (62e9c34). |
 | 5.5 | Backup and restore | Not started | | | Deferred on 2027-01-01 in favour of 5.7. Required before real data. |
 | 5.6 | Deployment and pilot | Not started | | | Deferred on 2027-01-01 in favour of 5.7. |
-| 5.7 | UI refresh | In progress | 2027-01-01 | 4fbffb1 | Sidebar with chats and admin pages, cited source beside the answer, question box fixed at the bottom; no new packages. Viewed in a browser with made-up data, not yet against the running app. `make check` passed in one run (687 backend, 81 web). On branch story/5.7. |
+| 5.7 | UI refresh | In progress | 2027-01-01 | 4fbffb1 | Sidebar with chats and admin pages, cited source beside the answer, question box fixed at the bottom; no new packages. Viewed in a browser with made-up data, not yet against the running app. `make check` passed in one run (687 backend, 81 web). On branch story/5.7, awaiting review in PR #33. |
 
 ## Sprint log
 
