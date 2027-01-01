@@ -34,6 +34,9 @@ records, and a daily number of uploads, counted from the audit log. The applicat
 cost roughly: requests under way can pass a limit, a question whose usage record could not be written is not counted,
 and callers who are not signed in are still not rate limited (5.4).
 
+Security review (story 5.4, 2027-01-01): see [SECURITY-REVIEW.md](SECURITY-REVIEW.md). Added a per-address request
+limit, a minimum password length and no API documentation pages. A document that states a false rule is believed (T5).
+
 Logs (story 5.1, accepted 2026-12-31): a database message can quote what was sent, so PostgreSQL logs no errors or
 statements, the API and worker log only the kind of a database error, Keycloak logs no sign-in events (they name the
 user), and the web server logs paths without their query. So failed sign-ins and database errors can no longer be

@@ -10,7 +10,8 @@ from app.settings import settings
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title=settings.name)
+# No documentation pages: they list every route to anyone who asks.
+app = FastAPI(title=settings.name, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.exception_handler(SQLAlchemyError)

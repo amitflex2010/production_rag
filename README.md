@@ -18,6 +18,14 @@ Keycloak keeps its users and settings in a volume. It reads the realm file, `HEL
 `docker compose down`, `docker volume rm helpdesk_keycloak-data`, then `docker compose up --build --wait`. This also
 removes every user added with `make new-tenant`.
 
+Passwords need at least 12 characters. That includes `HELPDESK_SAMPLE_USER_PASSWORD`: with a shorter one, Keycloak
+does not start on an empty volume. A volume made before this rule keeps its old settings; to add the rule, open the
+Keycloak admin console at http://127.0.0.1:8080, choose the `helpdesk` realm, then Authentication, Policies, Password
+policy, add Minimum length 12 and save.
+
+The web server takes up to 30 API requests a second from one network address, with bursts of 60; beyond that the
+reply is 429. `make check` tests this.
+
 | Service | Address |
 |---|---|
 | Web | http://127.0.0.1:3000 |
