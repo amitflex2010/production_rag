@@ -1,5 +1,5 @@
 # Every check runs in a container, so results do not depend on host tools.
-.PHONY: check lint typecheck test images hooks new-tenant usage quota seed upload-samples eval-search eval-answers check-injection load-test record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
+.PHONY: backup restore test-restore check lint typecheck test images hooks new-tenant usage quota seed upload-samples eval-search eval-answers check-injection load-test record-vectors security test-hooks scan-secrets scan-deps scan-code scan-images scan-api scan-web scan-postgres scan-redis scan-mailpit scan-keycloak
 
 API = docker run --rm helpdesk-api-test
 WEB = docker run --rm helpdesk-web-test
@@ -43,6 +43,20 @@ define scan
 $(TRIVY) $(TRIVY_FLAGS) --exit-code 0 $(1)
 $(TRIVY) $(TRIVY_FLAGS) --ignore-unfixed --exit-code 1 $(1)
 endef
+
+# Copies the database, the uploaded files and the sign-in accounts to backups/. Stops the app meanwhile.
+backup:
+	git -c alias.run-backup="!sh scripts/backup.sh" run-backup
+
+# Puts a backup into an empty app: make restore FROM=backups/<name>. Never overwrites.
+restore:
+	$(if $(FROM),,$(error name the backup: make restore FROM=backups/<name>))
+	git -c alias.run-restore="!sh scripts/restore.sh" run-restore "$(FROM)"
+
+# Development only: backs up a temporary app, deletes it, restores and compares. Calls OpenAI with
+# the sample data.
+test-restore:
+	git -c alias.testrestore="!sh scripts/test-restore.sh" testrestore
 
 # Development only: loads the sample tenants and departments into the running stack.
 seed:

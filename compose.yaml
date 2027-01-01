@@ -241,6 +241,24 @@ services:
       keycloak:
         condition: service_healthy
 
+  # Run by "make backup" and "make restore", with the app stopped. The Postgres image has the
+  # database tools, and runs as root, so it can keep the owners of the files it copies.
+  backup:
+    profiles: ["tools"]
+    build: ./docker/postgres
+    entrypoint: ["sh", "/usr/local/bin/volume-backup"]
+    environment:
+      SUPERUSER: ${HELPDESK_POSTGRES_USER:?set HELPDESK_POSTGRES_USER in .env}
+      SUPERUSER_PASSWORD: ${HELPDESK_POSTGRES_PASSWORD:?set HELPDESK_POSTGRES_PASSWORD in .env}
+      ADMIN_PASSWORD: ${HELPDESK_ADMIN_DB_PASSWORD:?set HELPDESK_ADMIN_DB_PASSWORD in .env}
+      DB_NAME: ${HELPDESK_POSTGRES_DB:?set HELPDESK_POSTGRES_DB in .env}
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    volumes:
+      - ./scripts/volume-backup.sh:/usr/local/bin/volume-backup:ro
+      - documents-data:/data/documents
+      - keycloak-data:/data/keycloak
+      - ${BACKUP_DIR:-./backups}:/backup
+
   web:
     build:
       context: ./frontend
