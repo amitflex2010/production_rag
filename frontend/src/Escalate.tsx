@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { ApiError, escalate, escalationPreview, type Escalation } from "./api";
+import { reveal } from "./reveal";
 
 /** Asks a person about one of the reader's own answers, after showing what will be sent. */
 export function Escalate({
@@ -37,7 +38,7 @@ export function Escalate({
   }
 
   return (
-    <div>
+    <div className="group">
       {!preview && (
         <button
           type="button"
@@ -60,7 +61,9 @@ export function Escalate({
           </p>
           <blockquote>{preview.question}</blockquote>
           <button
+            ref={reveal}
             type="button"
+            className="primary"
             disabled={busy}
             onClick={() => {
               void attempt(async (t) => {

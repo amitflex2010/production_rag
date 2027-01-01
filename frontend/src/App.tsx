@@ -79,12 +79,38 @@ export function App({ auth }: { auth: Auth }) {
   const [view, setView] = useState<View>("chat");
   const busy = loading || exchanges.some((exchange) => exchange.state === "waiting");
   const openedHeading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  // False once the reader scrolls up, so an arriving answer does not pull them back down.
+  const following = useRef(true);
+  // The source button that opened the panel, and whether Close was just used.
+  const opener = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
   const openedSource = opened?.source;
+  const openedDocument = opened?.document;
+  const latest = exchanges.at(-1);
+  // Changes when the conversation grows, not when an earlier answer is rated.
+  const grown = `${String(exchanges.length)}:${String(latest?.answer.length)}:${latest?.state ?? ""}`;
 
-  // The document opens below the answers, possibly out of sight.
+  // Tells a screen reader that the document opened.
   useEffect(() => {
     openedHeading.current?.focus();
+    // After the render, as the chat may be hidden behind the panel until then.
+    if (!openedSource && closed.current) opener.current?.focus();
+    closed.current = false;
   }, [openedSource]);
+
+  useEffect(() => {
+    const cited = panel.current?.querySelector('section[aria-current="true"]');
+    if (cited && "scrollIntoView" in cited) cited.scrollIntoView({ block: "start" });
+  }, [openedDocument]);
+
+  // The question box stays put, so the newest answer is brought to it.
+  useEffect(() => {
+    if (scroller.current && following.current) {
+      scroller.current.scrollTop = scroller.current.scrollHeight;
+    }
+  }, [grown, view]);
 
   useEffect(() => {
     auth.start().then(setSession, () => {
@@ -143,6 +169,8 @@ export function App({ auth }: { auth: Auth }) {
   }, [signedIn, refresh]);
 
   function show(id: string | undefined, shown: Exchange[]) {
+    following.current = true;
+    setView("chat");
     setChat(id);
     setExchanges(shown);
     setOpened(undefined);
@@ -150,6 +178,9 @@ export function App({ auth }: { auth: Auth }) {
   }
 
   async function reopen(id: string) {
+    // At once, so that a failure is reported where it can be seen.
+    setView("chat");
+    setChatError("");
     setLoading(true);
     try {
       const turns = await chatTurns(await token(), id);
@@ -187,6 +218,7 @@ export function App({ auth }: { auth: Auth }) {
     const id = exchanges.length;
     setQuestion("");
     setChatError("");
+    following.current = true;
     let started: string | undefined;
     setExchanges([
       ...exchanges,
@@ -235,104 +267,60 @@ export function App({ auth }: { auth: Auth }) {
     }
   }
 
-  return (
-    <main>
-      <header>
+  function signOutOrIn() {
+    return (
+      <>
         <h1>Helpdesk assistant</h1>
-        {session && (
-          <p>
-            {session.name}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                void auth.signOut();
-              }}
-            >
-              Sign out
-            </button>
-          </p>
+        {notice && <p role="alert">{notice}</p>}
+        {session === null && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              void auth.signIn().catch(() => {
+                setNotice("Sign-in is not available. Please try again.");
+              });
+            }}
+          >
+            Sign in
+          </button>
         )}
-      </header>
+      </>
+    );
+  }
 
-      {notice && <p role="alert">{notice}</p>}
+  if (!session) return <main className="gate">{signOutOrIn()}</main>;
 
-      {session === null && (
-        <button
-          type="button"
-          onClick={() => {
-            void auth.signIn().catch(() => {
-              setNotice("Sign-in is not available. Please try again.");
-            });
-          }}
-        >
-          Sign in
-        </button>
-      )}
+  const ended = () => {
+    end(ENDED);
+  };
 
-      {session && admin && (
-        <p>
-          {(Object.keys(VIEWS) as View[]).map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={view === name}
-              onClick={() => {
-                setView(name);
-              }}
-            >
-              {VIEWS[name]}
-            </button>
-          ))}
-        </p>
-      )}
-
-      {session && view === "documents" && (
-        <Documents
-          token={token}
-          onEnded={() => {
-            end(ENDED);
-          }}
-        />
-      )}
-
-      {session && view === "unanswered" && (
-        <Unanswered
-          token={token}
-          onEnded={() => {
-            end(ENDED);
-          }}
-        />
-      )}
-
-      {session && view === "ratings" && (
-        <Ratings
-          token={token}
-          onEnded={() => {
-            end(ENDED);
-          }}
-        />
-      )}
-
-      {session && view === "chat" && (
-        <>
-          <nav aria-label="Chats">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                show(undefined, []);
-              }}
-            >
-              New chat
-            </button>
-            {past.length > 0 && (
+  return (
+    <div className="app">
+      <div className="side">
+        <h1>Helpdesk assistant</h1>
+        <nav aria-label="Chats" className="chats">
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => {
+              show(undefined, []);
+            }}
+          >
+            New chat
+          </button>
+          {past.length > 0 && (
+            <>
+              <h2>Your chats</h2>
               <ul>
                 {past.map((saved) => (
                   <li key={saved.id}>
                     <button
                       type="button"
+                      className="item"
                       disabled={busy}
-                      aria-current={saved.id === chat}
+                      aria-current={view === "chat" && saved.id === chat}
                       onClick={() => {
                         void reopen(saved.id);
                       }}
@@ -342,117 +330,198 @@ export function App({ auth }: { auth: Auth }) {
                   </li>
                 ))}
               </ul>
-            )}
-          </nav>
-          {chatError && <p role="alert">{chatError}</p>}
-
-          <ol aria-live="polite">
-            {exchanges.map((exchange) => (
-              <li key={exchange.id}>
-                <p className="question">{exchange.question}</p>
-                {exchange.state === "waiting" && !exchange.answer && <p>Searching…</p>}
-                {exchange.answer && <p className="answer">{exchange.answer}</p>}
-                {exchange.error && <p role="alert">{exchange.error}</p>}
-                {exchange.sources.length > 0 && (
-                  <ul aria-label="Sources">
-                    {exchange.sources.map((source) => (
-                      <li key={label(source) + source.document_id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void open(source);
-                          }}
-                        >
-                          {label(source)}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {exchange.answerId && (
-                  <Escalate
-                    key={`escalate-${exchange.answerId}`}
-                    answerId={exchange.answerId}
-                    token={token}
-                    onEnded={() => {
-                      end(ENDED);
-                    }}
-                  />
-                )}
-                {exchange.answerId && (
-                  <Feedback
-                    key={exchange.answerId}
-                    answerId={exchange.answerId}
-                    given={exchange.rating}
-                    token={token}
-                    onRated={(rating) => {
-                      // By answer, not position: another chat may be open by now.
-                      setExchanges((all) =>
-                        all.map((e) => (e.answerId === exchange.answerId ? { ...e, rating } : e)),
-                      );
-                    }}
-                    onEnded={() => {
-                      end(ENDED);
-                    }}
-                  />
-                )}
-              </li>
-            ))}
-          </ol>
-
-          <form
-            onSubmit={(event) => {
-              void submit(event);
-            }}
-          >
-            <label htmlFor="question">Your question</label>
-            <input
-              id="question"
-              value={question}
-              maxLength={1000}
-              autoComplete="off"
-              onChange={(event) => {
-                setQuestion(event.target.value);
-              }}
-            />
-            <button type="submit" disabled={busy}>
-              Ask
-            </button>
-          </form>
-          <p>Questions the assistant cannot answer may be read by your administrators.</p>
-
-          {opened && (
-            <aside aria-label="Source document">
-              <h2 ref={openedHeading} tabIndex={-1}>
-                {opened.document?.title ?? opened.source.title}
-              </h2>
+            </>
+          )}
+        </nav>
+        {admin && (
+          <nav aria-label="Admin" className="pages">
+            <h2>Admin</h2>
+            {(Object.keys(VIEWS) as View[]).map((name) => (
               <button
+                key={name}
                 type="button"
+                className="item"
+                aria-pressed={view === name}
                 onClick={() => {
-                  setOpened(undefined);
+                  setView(name);
                 }}
               >
-                Close
+                {VIEWS[name]}
               </button>
-              {opened.error && <p role="alert">{opened.error}</p>}
-              {!opened.document && !opened.error && <p>Opening…</p>}
-              {opened.document?.sections.map((section, index) => (
-                <section
-                  key={index}
-                  aria-current={
-                    !opened.source.saved &&
-                    section.heading === opened.source.heading &&
-                    (opened.source.page === null || section.page === opened.source.page)
-                  }
-                >
-                  {section.heading && <h3>{section.heading}</h3>}
-                  <p>{section.text}</p>
-                </section>
-              ))}
-            </aside>
-          )}
-        </>
-      )}
-    </main>
+            ))}
+          </nav>
+        )}
+        <p className="me">
+          <span>{session.name}</span>
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => {
+              void auth.signOut();
+            }}
+          >
+            Sign out
+          </button>
+        </p>
+      </div>
+
+      <main>
+        {view !== "chat" && (
+          <div className="page">
+            <div className="column">
+              <h2 className="title">{VIEWS[view]}</h2>
+              {view === "documents" && <Documents token={token} onEnded={ended} />}
+              {view === "unanswered" && <Unanswered token={token} onEnded={ended} />}
+              {view === "ratings" && <Ratings token={token} onEnded={ended} />}
+            </div>
+          </div>
+        )}
+
+        {view === "chat" && (
+          <div className={opened ? "chat split" : "chat"}>
+            <div className="talk">
+              <div
+                className="scroll"
+                ref={scroller}
+                onScroll={(event) => {
+                  const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+                  following.current = scrollHeight - scrollTop - clientHeight < 80;
+                }}
+              >
+                <div className="column">
+                  {exchanges.length === 0 && !loading && (
+                    <p className="empty">Ask about a company policy</p>
+                  )}
+                  <ol aria-live="polite">
+                    {exchanges.map((exchange) => (
+                      <li key={exchange.id}>
+                        <p className="question">{exchange.question}</p>
+                        {exchange.state === "waiting" && !exchange.answer && (
+                          <p className="waiting">Searching…</p>
+                        )}
+                        {exchange.answer && <p className="answer">{exchange.answer}</p>}
+                        {exchange.error && <p role="alert">{exchange.error}</p>}
+                        {exchange.sources.length > 0 && (
+                          <ul aria-label="Sources" className="sources">
+                            {exchange.sources.map((source, index) => (
+                              <li key={label(source) + source.document_id}>
+                                <button
+                                  type="button"
+                                  aria-current={source === openedSource}
+                                  onClick={(event) => {
+                                    opener.current = event.currentTarget;
+                                    void open(source);
+                                  }}
+                                >
+                                  <span className="number" aria-hidden="true">
+                                    {index + 1}
+                                  </span>
+                                  {label(source)}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {exchange.answerId && (
+                          <div className="actions">
+                            <Feedback
+                              key={exchange.answerId}
+                              answerId={exchange.answerId}
+                              given={exchange.rating}
+                              token={token}
+                              onRated={(rating) => {
+                                // By answer, not position: another chat may be open by now.
+                                setExchanges((all) =>
+                                  all.map((e) =>
+                                    e.answerId === exchange.answerId ? { ...e, rating } : e,
+                                  ),
+                                );
+                              }}
+                              onEnded={ended}
+                            />
+                            <Escalate
+                              key={`escalate-${exchange.answerId}`}
+                              answerId={exchange.answerId}
+                              token={token}
+                              onEnded={ended}
+                            />
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+
+              <div className="composer">
+                <div className="column">
+                  {chatError && <p role="alert">{chatError}</p>}
+                  <form
+                    onSubmit={(event) => {
+                      void submit(event);
+                    }}
+                  >
+                    <label htmlFor="question" className="hidden">
+                      Your question
+                    </label>
+                    <input
+                      id="question"
+                      value={question}
+                      maxLength={1000}
+                      autoComplete="off"
+                      placeholder="Ask about a company policy"
+                      onChange={(event) => {
+                        setQuestion(event.target.value);
+                      }}
+                    />
+                    <button type="submit" className="primary" disabled={busy}>
+                      Ask
+                    </button>
+                  </form>
+                  <p className="note">
+                    Questions the assistant cannot answer may be read by your administrators.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {opened && (
+              <aside aria-label="Source document" className="doc" ref={panel}>
+                <div className="doc-head">
+                  <h2 ref={openedHeading} tabIndex={-1}>
+                    {opened.document?.title ?? opened.source.title}
+                  </h2>
+                  <button
+                    type="button"
+                    className="quiet"
+                    onClick={() => {
+                      closed.current = true;
+                      setOpened(undefined);
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
+                {opened.error && <p role="alert">{opened.error}</p>}
+                {!opened.document && !opened.error && <p>Opening…</p>}
+                {opened.document?.sections.map((section, index) => (
+                  <section
+                    key={index}
+                    aria-current={
+                      !opened.source.saved &&
+                      section.heading === opened.source.heading &&
+                      (opened.source.page === null || section.page === opened.source.page)
+                    }
+                  >
+                    {section.heading && <h3>{section.heading}</h3>}
+                    <p>{section.text}</p>
+                  </section>
+                ))}
+              </aside>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

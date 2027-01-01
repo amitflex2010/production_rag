@@ -45,7 +45,7 @@ export function Ratings({
 
   return (
     <>
-      <label>
+      <label className="check">
         <input
           type="checkbox"
           checked={includeGood}
@@ -58,7 +58,7 @@ export function Ratings({
       {message && <p role="alert">{message}</p>}
       {!ratings && !message && <p>Loading…</p>}
       {ratings?.length === 0 && <p>No ratings to show.</p>}
-      <ul aria-label="Ratings">
+      <ul aria-label="Ratings" className="list">
         {ratings?.map((rated) => (
           <li key={rated.id}>
             <p className="question">{rated.question}</p>

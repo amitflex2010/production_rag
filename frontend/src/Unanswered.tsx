@@ -55,7 +55,7 @@ export function Unanswered({
       {message && <p role="alert">{message}</p>}
       {!questions && !message && <p>Loading…</p>}
       {questions?.length === 0 && <p>No unanswered questions.</p>}
-      <ul aria-label="Unanswered questions">
+      <ul aria-label="Unanswered questions" className="list">
         {questions?.map((asked) => (
           <li key={asked.id}>
             <p>{asked.question}</p>

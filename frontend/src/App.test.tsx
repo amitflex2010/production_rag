@@ -572,3 +572,175 @@ test("each saved answer offers to ask a person", async () => {
 
   expect(await screen.findByRole("button", { name: "Ask a person" })).toBeTruthy();
 });
+
+function adminWithChat() {
+  roles = ["employee", "admin"];
+  vi.stubGlobal("fetch", (url: string) => {
+    if (url === "/api/me") return Promise.resolve(Response.json({ roles }));
+    if (url === "/api/conversations") return Promise.resolve(Response.json([CHAT]));
+    if (url === "/api/conversations/c1") return Promise.resolve(Response.json(SAVED));
+    return Promise.resolve(Response.json([]));
+  });
+}
+
+test("a past chat can be opened from an admin page", async () => {
+  adminWithChat();
+  render(<App auth={fakeAuth()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Unanswered" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "How much holiday?" }));
+
+  await screen.findByText("You get 25 days.");
+  expect(screen.getByRole("button", { name: "Chat" }).getAttribute("aria-pressed")).toBe("true");
+});
+
+test("a new chat can be started from an admin page", async () => {
+  adminWithChat();
+  render(<App auth={fakeAuth()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Ratings" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+
+  expect(screen.getByLabelText("Your question")).toBeTruthy();
+});
+
+test("opening a source scrolls to the cited section", async () => {
+  const scrolled: Element[] = [];
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this);
+  };
+  replies(answer("25 days."), Response.json(DOCUMENT));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Annual leave — Entitlement" }));
+
+  const cited = (await screen.findByText("You get 25 days.")).closest("section");
+  await waitFor(() => {
+    expect(scrolled).toEqual([cited]);
+  });
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+});
+
+test("the conversation follows the newest answer above the question box", async () => {
+  const height = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(900);
+  const moved = vi.spyOn(Element.prototype, "scrollTop", "set");
+  replies(answer("25 days."));
+  render(<App auth={fakeAuth()} />);
+
+  await ask("How much holiday?");
+  await screen.findByText("25 days.");
+
+  await waitFor(() => {
+    expect(moved).toHaveBeenLastCalledWith(900);
+  });
+  height.mockRestore();
+  moved.mockRestore();
+});
+
+test.each([
+  ["Ask a person", "Send"],
+  ["Not helpful", "Send comment"],
+])("what %s opens is scrolled into view, above the question box", async (choice, opens) => {
+  const scrolled: Element[] = [];
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this);
+  };
+  replies(
+    rated("m1", "25 days."),
+    choice === "Ask a person"
+      ? Response.json({ recipient: "r@x.example", email: "e@x.example", question: "Q", raised: false })
+      : done(),
+  );
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+
+  fireEvent.click(await screen.findByRole("button", { name: choice }));
+
+  const button = await screen.findByRole("button", { name: opens });
+  await waitFor(() => {
+    expect(scrolled).toContain(button);
+  });
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+});
+
+test("a chat that cannot be opened from an admin page says so", async () => {
+  roles = ["employee", "admin"];
+  vi.stubGlobal("fetch", (url: string) => {
+    if (url === "/api/me") return Promise.resolve(Response.json({ roles }));
+    if (url === "/api/conversations") return Promise.resolve(Response.json([CHAT]));
+    if (url === "/api/conversations/c1") {
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    }
+    return Promise.resolve(Response.json([]));
+  });
+  render(<App auth={fakeAuth()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Unanswered" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "How much holiday?" }));
+
+  await screen.findByText("This chat is no longer available.");
+});
+
+test("someone who has scrolled up is not dragged down by the rest of the answer", async () => {
+  const height = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(900);
+  const moved = vi.spyOn(Element.prototype, "scrollTop", "set");
+  let reply: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const send = (event: object) =>
+    reply?.enqueue(new TextEncoder().encode(JSON.stringify(event) + "\n"));
+  replies(
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          reply = controller;
+        },
+      }),
+    ),
+  );
+  const { container } = render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+  send({ type: "text", text: "You get " });
+  await screen.findByText("You get");
+  const conversation = container.querySelector(".scroll");
+  if (!conversation) throw new Error("no conversation");
+
+  // Scrolled back to the top.
+  const top = vi.spyOn(Element.prototype, "scrollTop", "get").mockReturnValue(0);
+  fireEvent.scroll(conversation);
+  moved.mockClear();
+  send({ type: "text", text: "25 days." });
+  await screen.findByText("You get 25 days.");
+
+  expect(moved).not.toHaveBeenCalled();
+  top.mockRestore();
+  height.mockRestore();
+  moved.mockRestore();
+});
+
+test("closing a source returns the keyboard to where it was opened", async () => {
+  replies(answer("25 days."), Response.json(DOCUMENT));
+  render(<App auth={fakeAuth()} />);
+  await ask("How much holiday?");
+  const source = await screen.findByRole("button", { name: "Annual leave — Entitlement" });
+  fireEvent.click(source);
+  await screen.findByText("Five days carry over.");
+
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+  await waitFor(() => {
+    expect(document.activeElement).toBe(source);
+  });
+});
+
+test("on an admin page no chat is marked as the one on screen", async () => {
+  adminWithChat();
+  render(<App auth={fakeAuth()} />);
+  const chat = await screen.findByRole("button", { name: "How much holiday?" });
+  fireEvent.click(chat);
+  await screen.findByText("You get 25 days.");
+  expect(chat.getAttribute("aria-current")).toBe("true");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Ratings" }));
+
+  expect(chat.getAttribute("aria-current")).toBe("false");
+});

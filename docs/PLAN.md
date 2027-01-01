@@ -124,3 +124,8 @@ Acceptance: A backup restores into an empty environment and tests pass
 
 ### 5.6 Deployment and pilot
 Acceptance: Cloud provider chosen, system deployed, 10-20 users active
+
+### 5.7 UI refresh
+Done before 5.5 and 5.6, which are deferred and still required before real data.
+Acceptance: Every screen follows the approved layout (sidebar, source beside the answer, question box at the
+bottom), works at phone and desktop widths and by keyboard, and the existing tests pass unweakened

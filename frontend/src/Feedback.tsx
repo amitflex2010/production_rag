@@ -1,6 +1,7 @@
 import { useState, type SyntheticEvent } from "react";
 
 import { ApiError, rateAnswer, type Rating } from "./api";
+import { reveal } from "./reveal";
 
 /** Rating one of the reader's own answers. */
 export function Feedback({
@@ -40,7 +41,7 @@ export function Feedback({
   }
 
   return (
-    <div>
+    <div className="group">
       {([1, -1] as const).map((rating) => (
         <button
           key={rating}
@@ -55,7 +56,7 @@ export function Feedback({
           {rating === 1 ? "Helpful" : "Not helpful"}
         </button>
       ))}
-      <small> Administrators may read what you rate.</small>
+      <small>Administrators may read what you rate.</small>
       {given === -1 && (
         <form onSubmit={submit}>
           <label>
@@ -68,7 +69,7 @@ export function Feedback({
               }}
             />
           </label>
-          <button type="submit" disabled={busy}>
+          <button ref={reveal} type="submit" disabled={busy}>
             Send comment
           </button>
         </form>
