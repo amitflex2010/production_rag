@@ -1,0 +1,12 @@
+# Used by "make test-restore" only: no published ports, so it runs beside your own app.
+services:
+  postgres:
+    ports: !reset []
+  keycloak:
+    ports: !reset []
+  api:
+    ports: !reset []
+  web:
+    ports: !reset []
+  mailpit:
+    ports: !reset []

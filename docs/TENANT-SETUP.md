@@ -2,8 +2,8 @@
 
 A tenant is one company. Its users, documents, chats and tickets are kept apart from every other tenant's.
 
-**Use made-up data only.** The app is not yet ready for real company or personal data: backup (story 5.5) and
-deployment (5.6) are outstanding. The text of uploaded documents is sent to OpenAI.
+**Use made-up data only.** The app is not yet ready for real company or personal data: deployment (story
+5.6) is outstanding. The text of uploaded documents is sent to OpenAI.
 
 ## Before you start
 

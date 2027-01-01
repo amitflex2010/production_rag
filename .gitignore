@@ -27,3 +27,6 @@ Thumbs.db
 
 # Local tool settings
 .claude/settings.local.json
+
+# Backups hold chats, email addresses and documents: never commit
+/backups/

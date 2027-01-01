@@ -149,6 +149,27 @@ and the question (not the answer), and to which address. On confirming, a ticket
 retrying until it goes. Each tenant has its own support address: run `make seed` once to give the sample tenants
 theirs. Locally every email is caught by a test inbox at http://127.0.0.1:8025 and none is delivered.
 
+## Backup and restore
+
+    make backup                            # writes backups/<time>
+    make restore FROM=backups/<time>       # into an empty app only
+
+A backup holds the database, the uploaded files and the sign-in accounts. It stops the app while copying, then starts
+what was running again (the database stays running). **It is not encrypted** and holds chats, email addresses and documents: `backups/` is ignored
+by git, but keep it as private as the data. Your `.env` is not included, so keep a copy somewhere safe. The database
+passwords come from the `.env` used to restore; the Keycloak admin login and users' passwords come from the backup.
+Queued work is not backed up: the worker queues unfinished uploads and unsent tickets again.
+
+`restore` refuses a damaged backup, and an app that already holds data. To restore over your own app, first run
+`make restore` on it as it is: it must refuse because the app holds data, not because the backup is damaged. Only
+then delete its data with `docker compose --profile tools down -v`, which cannot be undone. Restoring an old backup brings back
+whatever was deleted since, including removed users, and may send ticket emails again.
+
+Restore with the same code as made the backup, or newer; `info.txt` in the backup records the commit. If a restore
+fails partway, the app counts as holding data: delete it with `docker compose --profile tools down -v` and try again.
+
+`make test-restore` checks all this on a temporary app of its own, beside yours. It sends sample data to OpenAI.
+
 ## Adding a tenant
 
 Copy `backend/samples/new-tenant.example.json` to `tenants/<name>.json` (that folder is never committed), fill it in,
